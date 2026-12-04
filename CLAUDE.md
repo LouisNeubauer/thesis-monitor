@@ -13,3 +13,12 @@ workstream, stop and describe it instead of making it.
 - All filing reads go through retrieval.py with an as_of date.
 - Adding a package means adding it to requirements.txt in the same commit.
 - Python beginner on the team: keep code simple, comment intent.
+
+## Git
+- Never commit or push to main. Before starting work: git checkout main && git pull,
+  then create a branch named a/<task> (Louis) or b/<task> (Nicolas).
+- Never change function signatures in schemas.py, db.py, or the stubs from docs/spec.md.
+  If one seems wrong, stop and explain why.
+- Before committing, show the user `git status` and `git diff --stat` and wait for approval.
+- Never stage .env, data/, or *.db. Stage files by name, never `git add .` or `git add -A`.
+- Push only the current branch, then open a PR with `gh pr create --fill`.
