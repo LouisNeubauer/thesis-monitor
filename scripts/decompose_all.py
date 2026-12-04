@@ -28,6 +28,7 @@ def main(theses_path: str = "data/private/eval/theses.jsonl") -> None:
                 print(f"{tid}: already has pillars, skipped")
                 continue
             try:
+                text = Path(t["text_path"]).read_text()  # fail on a bad path before any write
                 cik, company = resolve_cik(t["ticker"])
                 conn.execute(
                     # Only a duplicate thesis_id is ignored; a bad split still fails
@@ -38,9 +39,12 @@ def main(theses_path: str = "data/private/eval/theses.jsonl") -> None:
                     (tid, t["ticker"], cik, company, t["thesis_date"], t.get("window_end"),
                      t["text_path"], t.get("split")),
                 )
-                d = decompose(Path(t["text_path"]).read_text(), t["ticker"], company,
-                              t["thesis_date"], run_id)
-                save_proposed(conn, tid, d)  # commits the theses row too
+                # Commit now: llm.py logs the call on its own connection, and an open
+                # write here would lock it out ("database is locked") after the paid call.
+                # A thesis row without pillars is fine; a rerun retries it.
+                conn.commit()
+                d = decompose(text, t["ticker"], company, t["thesis_date"], run_id)
+                save_proposed(conn, tid, d)
             except Exception as e:  # one bad thesis should not stop the other five
                 conn.rollback()
                 print(f"{tid}: FAILED {e!r}")
