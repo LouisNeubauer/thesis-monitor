@@ -78,7 +78,17 @@ sys.modules["thesis_monitor.filings"] = types.SimpleNamespace(
 import scripts.decompose_all as da  # noqa: E402
 
 calls = []
-da.decompose = lambda *a: calls.append(a) or FAKE
+
+
+def fake_decompose(*a):
+    """Like the real one: llm._log_call writes on its own connection (lock check)."""
+    from thesis_monitor import llm
+    llm._log_call("check", "decompose", "fake", None, 1, None)
+    calls.append(a)
+    return FAKE
+
+
+da.decompose = fake_decompose
 jsonl = os.path.join(tmp, "theses.jsonl")
 thesis_md = os.path.join(tmp, "thesis.md")
 with open(thesis_md, "w") as f:
