@@ -133,15 +133,30 @@ with closing(db.connect()) as conn:
     monitor.run_timeline(conn, "t1", "2023-12-31", "fallback")
     assert got and got[0] == SECS["acc-a"], got
 
-    # Budget: a run that already spent its cap stops before the next filing
-    conn.execute("INSERT INTO llm_calls (call_id, run_id, step, model, input_tokens, output_tokens, ok)"
-                 " VALUES ('c1', 'pricey', 'assess', 'claude-opus-5-5', 100000, 80000, 1)")  # $0.40 + $1.60
-    conn.commit()
+    # Budget is per call: spending from earlier calls does not block, $2 within one call stops it
+    import uuid  # noqa: E402
+    def pricey_route(f, secs, ps, rid):
+        with conn:  # one Opus-sized call: $0.40 + $1.60
+            conn.execute("INSERT INTO llm_calls (call_id, run_id, step, model, input_tokens, output_tokens, ok)"
+                         " VALUES (?, ?, 'route', 'claude-opus-5-5', 100000, 80000, 1)", (uuid.uuid4().hex, rid))
+        return fake_route(f, secs, ps, rid)
+    assess.assess = fake_assess
+    route.route = pricey_route
+    log.clear()
+    monitor.run_timeline(conn, "t1", "2023-12-31", "pricey")
+    assert [e[1] for e in log if e[0] == "route"] == ["acc-a"], log  # stopped after $2
     assert abs(monitor.run_cost(conn, "pricey") - 2.0) < 1e-9
     log.clear()
+    monitor.run_timeline(conn, "t1", "2023-12-31", "pricey")  # a new call gets a new $2
+    assert [e[1] for e in log if e[0] == "route"] == ["acc-b"], log
+
+    # A filing with no sections: no router call, carry forward, review alert on a 10-Q
     route.route = fake_route
-    monitor.run_timeline(conn, "t1", "2023-12-31", "pricey")
-    assert log == [], log
-    monitor.run_timeline(conn, "t1", "2023-12-31", "pricey", budget_usd=5)
-    assert log, "raising the budget continues the run"
+    SECS["acc-c"] = []
+    log.clear()
+    monitor.run_timeline(conn, "t1", "2023-12-31", "nosec")
+    assert [e[1] for e in log if e[0] == "route"] == ["acc-a", "acc-b"], log
+    rows = conn.execute("SELECT kind, reason FROM alerts WHERE run_id='nosec' AND accession='acc-c'").fetchall()
+    assert len(rows) == 3 and all(r["kind"] == "review" and "no parsed sections" in r["reason"] for r in rows)
+    assert conn.execute("SELECT COUNT(*) FROM failures WHERE run_id='nosec' AND category='no_sections'").fetchone()[0] == 1
 print("CHECK PASSED")
