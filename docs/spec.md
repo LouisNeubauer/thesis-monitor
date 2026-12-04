@@ -1,6 +1,6 @@
 # Thesis Monitor: build specification
 
-15.071 The AI Edge, Project 2. Builders: Nicolas and Louis. Deadline: Tue Dec 8, 2026. Spec date: Fri Dec 4.
+15.071 The AI Edge, Project 2. Builders: Nicolas and Louis. Deadline: Tue Dec 8, 2026. Target: finish everything Fri Dec 4. Spec date: Fri Dec 4.
 
 Conventions in this document: `[__]` marks a number we have not measured yet. `[ASSUMPTION]` marks a choice we made without evidence. Open decisions are listed at the end.
 
@@ -679,7 +679,7 @@ Card suggested actions (code): BROKEN → "Review position." WEAKENING → "Re-r
 ### Dataset format (`data/private/eval/`, gitignored)
 
 - `theses.jsonl`: `{thesis_id, ticker, thesis_date, window_end, text_path, split, mask_terms}`. Split: 1 thesis `dev` (prompt iteration only), 5 `test` `[ASSUMPTION: 6 theses available]`.
-- `pillars_frozen.jsonl`: approved pillars per thesis plus `baseline_keywords` written by a human. Frozen Friday night; labels and all runs use these, so later prompt changes cannot invalidate labels.
+- `pillars_frozen.jsonl`: approved pillars per thesis plus `baseline_keywords` written by a human. Frozen in block 1 today; labels and all runs use these, so later prompt changes cannot invalidate labels.
 - `labels_<labeler>.csv`: `thesis_id, pillar_id, quarter, label, evidence_accession, evidence_note, minutes_spent`. `quarter` is Q1 to Q4, consecutive 3-month windows starting at the thesis date. `label` is one of INTACT, WEAKENING, BROKEN, NO_NEW_EVIDENCE: the pillar's state judged from that quarter's filings, or NO_NEW_EVIDENCE if nothing in the quarter bears on it.
 - `labelers.csv`: `labeler, thesis_id, knew_outcome (Y/N)`.
 - `labels_final.csv` and `disagreements.csv`: `thesis_id, pillar_id, quarter, label_a, label_b, final, reason`.
@@ -713,7 +713,7 @@ The agent runs per filing; labels are per quarter. Agent quarter label: if every
 | Pillar acceptance | share of proposed pillars approved unchanged, edited, rejected |
 | Cost and latency | tokens and seconds per filing from `llm_calls` |
 
-Results: all `[__]` until the Monday run.
+Results: all `[__]` until the block 4 test run.
 
 ### Baseline (`eval/baseline.py`)
 
@@ -981,15 +981,17 @@ Interface between them: `schemas.py`, the DDL in `db.py`, and the `retrieval.py`
 
 Labeling is shared and independent by design: both builders label all theses.
 
-### Day by day
+### Today (Fri Dec 4): finish everything
 
-| Day | Workstream A | Workstream B | Joint |
+Everything is built, evaluated and submitted today. Blocks run in order; A and B work in parallel within a block.
+
+| Block | Workstream A | Workstream B | Joint |
 |---|---|---|---|
-| Fri Dec 4 (afternoon) | `edgar_client`, `filings.list_filings` + `download_filing`; ingest raw files for all 6 tickers | `llm.call_structured`, decompose prompt, `decompose_all.py` on 6 theses | Hour 1: repo, `.env`, `schemas.py`, `db.py`. Evening: review and approve pillars, write `baseline_keywords`, freeze `pillars_frozen.jsonl`, assign dev/test split |
-| Sat Dec 5 | `parser`, `retrieval`, `verify` + tests; point-in-time test | `route`, `tools`, `run_tool_loop`, `assess`, `state`, `monitor` CLI | Evening: end-to-end slice on the dev thesis (ingest → route → assess → verify → status timeline in CLI). Start test labeling |
-| Sun Dec 6 | `baseline`, `metrics`, `failures`, `run_eval`; filing reader page | Streamlit pages 1 to 4; escalation rules; prompt iteration on dev thesis only | Finish labeling (each alone), kappa, resolution session, `labels_final.csv` |
-| Mon Dec 7 | Morning: freeze prompts, full test run v1. Afternoon: metrics review, manual tagging of 20 assessments | Fix bugs found in v1 (code only, not prompts), app polish for demo, masked ablation if time | Fill README results; code freeze 21:00 |
-| Tue Dec 8 | Rerun eval if bugs fixed (report v1 and v2 both) | Final README, repo check (no keys, no theses) | Submit |
+| 1 | `edgar_client`, `filings.list_filings` + `download_filing`; ingest raw files for all 6 tickers | `llm.call_structured`, decompose prompt, `decompose_all.py` on 6 theses | First: repo, `.env`, `schemas.py`, `db.py`. Then: review and approve pillars, write `baseline_keywords`, freeze `pillars_frozen.jsonl`, assign dev/test split |
+| 2 | `parser`, `retrieval`, `verify` + tests; point-in-time test | `route`, `tools`, `run_tool_loop`, `assess`, `state`, `monitor` CLI | End-to-end slice on the dev thesis (ingest → route → assess → verify → status timeline in CLI). Start test labeling |
+| 3 | `baseline`, `metrics`, `failures`, `run_eval`; filing reader page | Streamlit pages 1 to 4; escalation rules; prompt iteration on dev thesis only | Finish labeling (each alone), kappa, resolution session, `labels_final.csv` |
+| 4 | Freeze prompts, full test run v1, metrics review, manual tagging of 20 assessments | Fix bugs found in v1 (code only, not prompts), app polish for demo, masked ablation if time | Fill README results; code freeze |
+| 5 | Rerun eval if bugs fixed (report v1 and v2 both) | Final README, repo check (no keys, no theses) | Submit |
 
 ### Must-have MVP
 
@@ -1046,7 +1048,7 @@ No requirement is marked "not covered". The three "partly" items are covered whe
 
 ## Open decisions
 
-1. Assess model: Opus 5.5 (default) or Sonnet 5.5. Decide Monday from cost in `llm_calls` if a run costs more than we want.
+1. Assess model: Opus 5.5 (default) or Sonnet 5.5. Decide after the block 4 run from cost in `llm_calls` if a run costs more than we want.
 2. Evaluation unit: pillar × quarter (default) or pillar × filing. Per-filing is finer but roughly triples labeling time.
 3. Quarters: 3-month windows from thesis date (default) or fiscal quarters. Fiscal quarters align better with 10-Qs but differ by company.
 4. Initial pillar status INTACT at approval (default) or UNTESTED until first evidence.
