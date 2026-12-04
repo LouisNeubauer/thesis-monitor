@@ -1,0 +1,147 @@
+"""Offline check for monitor.py: filing order, carry-forward history, trace storage,
+skip/resume, failure isolation. route, assess, retrieval and verify are faked.
+Run from the repo root:  .venv/bin/python -m scripts.check_monitor
+"""
+import json
+import os
+import sys
+import tempfile
+import types
+
+tmp = tempfile.mkdtemp()
+os.environ["DB_PATH"] = os.path.join(tmp, "check.db")  # before imports
+
+from contextlib import closing  # noqa: E402
+
+from thesis_monitor.schemas import Assessment, FilingRecord, Route, Section, VerifiedQuote  # noqa: E402
+
+FILINGS = [FilingRecord(accession=a, cik="1", form=fm, filing_date=d, primary_doc="x") for a, fm, d in [
+    ("acc-c", "10-Q", "2023-08-01"), ("acc-a", "8-K", "2023-05-25"), ("acc-b", "10-Q", "2023-05-25"),
+    ("acc-early", "10-K", "2022-12-01"), ("acc-late", "10-Q", "2024-02-01")]]
+SECS = {f.accession: [Section(section_id=f"{f.accession}:MDA", accession=f.accession, form=f.form,
+                              filing_date=f.filing_date, code="MDA", title="MD&A", text="t", word_count=1)]
+        for f in FILINGS}
+sys.modules["thesis_monitor.retrieval"] = types.SimpleNamespace(
+    filings_for=lambda conn, cik, as_of, start=None: [f for f in FILINGS if f.filing_date <= as_of
+                                                      and (start is None or f.filing_date >= start)],
+    sections_for_filing=lambda conn, acc: SECS[acc],
+    get_section=lambda conn, sid, as_of: SECS[sid.split(":")[0]][0])
+sys.modules["thesis_monitor.verify"] = types.SimpleNamespace(verify_assessment=lambda conn, a: [
+    VerifiedQuote(section_id=q.section_id, text=q.text, match_type="exact", char_offset=0, paragraph_no=1)
+    for q in a.quotes])
+
+from thesis_monitor import assess, db, monitor, route  # noqa: E402
+
+log = []
+
+
+def fake_route(filing, sections, pillars, run_id):
+    log.append(("route", filing.accession, [p.pillar_id for p in pillars]))
+    # P1 touched on every filing, P2 never
+    return [Route(pillar_id=p.pillar_id, touched=p.pillar_id == "P1",
+                  section_ids=[sections[0].section_id] if p.pillar_id == "P1" else [], reason="r")
+            for p in pillars]
+
+
+VERDICTS = {"acc-a": "INTACT", "acc-b": "BROKEN", "acc-c": "NO_NEW_EVIDENCE"}
+
+
+def fake_assess(conn, thesis, p, current, filing, routed, run_id):
+    log.append(("assess", filing.accession, p.pillar_id, current))
+    assert not conn.in_transaction, "assess must never run with an open write"
+    if filing.accession == FAIL_ON:
+        raise ValueError("boom")
+    v = VERDICTS[filing.accession]
+    quotes = [] if v == "NO_NEW_EVIDENCE" else [{"section_id": routed[0].section_id, "text": "t"}]
+    return Assessment(pillar_id=p.pillar_id, verdict=v, confidence="high", criteria_met="neither",
+                      rationale="r", quotes=quotes), [{"tool": "search_sections", "args": {}, "n_results": 2}]
+
+
+route.route, assess.assess = fake_route, fake_assess
+FAIL_ON = "acc-b"
+
+with closing(db.connect()) as conn:
+    db.init_db(conn)
+    conn.executescript("""
+        INSERT INTO theses (thesis_id, ticker, cik, thesis_date, text_path) VALUES ('t1','COST','1','2023-01-01','x');
+        INSERT INTO pillars (pillar_uid, thesis_id, pillar_id, statement, confirms_if, breaks_if, approval_state)
+          VALUES ('t1:P1','t1','P1','s','c','b','approved'), ('t1:P2','t1','P2','s','c','b','edited'),
+                 ('t1:P3','t1','P3','s','c','b','rejected');
+        INSERT INTO filings (accession, cik, form, filing_date, parse_quality)
+          VALUES ('acc-b','1','10-Q','2023-05-25','fallback');""")
+
+    # Run 1: acc-b's P1 fails; P2 of acc-b still finishes, then the run stops before acc-c
+    monitor.run_timeline(conn, "t1", "2023-12-31", "run")
+    assert [e[1] for e in log if e[0] == "route"] == ["acc-a", "acc-b"], log  # date, then accession
+    assert all(e[2] == ["P1", "P2"] for e in log if e[0] == "route"), "rejected pillar never routed"
+    fail = conn.execute("SELECT category, pillar_uid, accession FROM failures").fetchall()
+    assert [tuple(f) for f in fail] == [("assess_error", "t1:P1", "acc-b")], [tuple(f) for f in fail]
+    hist = conn.execute("SELECT accession, pillar_uid, new_status, assessment_id FROM status_history"
+                        " ORDER BY id").fetchall()
+    # P2 untouched: carried forward; P1 on acc-b missing (failed); acc-c not started
+    assert [(h["accession"], h["pillar_uid"]) for h in hist] == [
+        ("acc-a", "t1:P1"), ("acc-a", "t1:P2"), ("acc-b", "t1:P2")], [tuple(h) for h in hist]
+    assert all(h["assessment_id"] is None for h in hist if h["pillar_uid"] == "t1:P2")
+    tr = conn.execute("SELECT n_tool_calls, tool_trace, model FROM assessments LIMIT 1").fetchone()
+    assert tr["n_tool_calls"] == 1 and json.loads(tr["tool_trace"])[0]["tool"] == "search_sections" and tr["model"]
+
+    # Run 2 (resume): acc-b's P1 first, then acc-c sees acc-b's BROKEN as current status
+    log.clear()
+    FAIL_ON = None
+    monitor.run_timeline(conn, "t1", "2023-12-31", "run")
+    assert log == [("route", "acc-b", ["P1"]), ("assess", "acc-b", "P1", "INTACT"),
+                   ("route", "acc-c", ["P1", "P2"]), ("assess", "acc-c", "P1", "BROKEN")], log
+    st = conn.execute("SELECT new_status FROM status_history WHERE accession='acc-b' AND pillar_uid='t1:P1'").fetchone()
+    assert st["new_status"] == "BROKEN"
+    al = conn.execute("SELECT reason FROM alerts WHERE accession='acc-b'").fetchone()
+    assert "10-Q fell back to chunk parsing" in json.loads(al["reason"]), al["reason"]  # parse_quality passed through
+
+    # Run 3: nothing left to do
+    log.clear()
+    monitor.run_timeline(conn, "t1", "2023-12-31", "run")
+    assert log == [], log
+
+    # A different run_id starts over; a router failure is recorded and the run goes on
+    log.clear()
+    real_route, route.route = route.route, lambda *a: (_ for _ in ()).throw(RuntimeError("api down"))
+    monitor.run_timeline(conn, "t1", "2023-12-31", "eval1")
+    route.route = real_route
+    n = conn.execute("SELECT COUNT(*) FROM failures WHERE run_id='eval1' AND category='filing_error'").fetchone()[0]
+    assert n == 1 and not conn.in_transaction, n  # stopped at the first failing filing
+
+    # Review fixes. A second thesis on the same CIK and run_id is not skipped, and a pillar
+    # approved later is assessed on filings already processed.
+    conn.executescript("""
+        INSERT INTO theses (thesis_id, ticker, cik, thesis_date, text_path) VALUES ('t2','COST','1','2023-01-01','x');
+        INSERT INTO pillars (pillar_uid, thesis_id, pillar_id, statement, confirms_if, breaks_if, approval_state)
+          VALUES ('t2:P1','t2','P1','s','c','b','approved'), ('t2:P2','t2','P2','s','c','b','approved'),
+                 ('t2:P3','t2','P3','s','c','b','approved');""")
+    log.clear()
+    monitor.run_timeline(conn, "t2", "2023-12-31", "run")
+    assert [e[1] for e in log if e[0] == "route"] == ["acc-a", "acc-b", "acc-c"], log
+    conn.execute("UPDATE pillars SET approval_state = 'approved' WHERE pillar_uid = 't1:P3'")
+    conn.commit()
+    log.clear()
+    monitor.run_timeline(conn, "t1", "2023-12-31", "run")
+    assert [e[2] for e in log if e[0] == "route"] == [["P3"]] * 3, log
+
+    # Touched with no usable section: the assessor gets the whole filing
+    got = []
+    route.route = lambda f, secs, ps, rid: [Route(pillar_id=p.pillar_id, touched=True, section_ids=["bogus"],
+                                                  reason="r") for p in ps]
+    assess.assess = lambda conn, th, p, cur, f, routed, rid: got.append(routed) or (_ for _ in ()).throw(ValueError("x"))
+    monitor.run_timeline(conn, "t1", "2023-12-31", "fallback")
+    assert got and got[0] == SECS["acc-a"], got
+
+    # Budget: a run that already spent its cap stops before the next filing
+    conn.execute("INSERT INTO llm_calls (call_id, run_id, step, model, input_tokens, output_tokens, ok)"
+                 " VALUES ('c1', 'pricey', 'assess', 'claude-opus-5-5', 100000, 80000, 1)")  # $0.40 + $1.60
+    conn.commit()
+    assert abs(monitor.run_cost(conn, "pricey") - 2.0) < 1e-9
+    log.clear()
+    route.route = fake_route
+    monitor.run_timeline(conn, "t1", "2023-12-31", "pricey")
+    assert log == [], log
+    monitor.run_timeline(conn, "t1", "2023-12-31", "pricey", budget_usd=5)
+    assert log, "raising the budget continues the run"
+print("CHECK PASSED")

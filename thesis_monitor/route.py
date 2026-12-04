@@ -78,7 +78,8 @@ def route(filing: FilingRecord, sections: list[Section], pillars: list[Pillar],
     )
     out = llm.call_structured(step="route", model=config.MODEL_FAST,
                               system=prompts.ROUTE_SYSTEM, user=user,
-                              tool_name="submit_routes", output_model=Routes, run_id=run_id)
+                              tool_name="submit_routes", output_model=Routes, run_id=run_id,
+                              max_tokens=8000)  # models think by default; thinking counts here
     return _clean_and_backstop(out.routes, sections, pillars)
 
 

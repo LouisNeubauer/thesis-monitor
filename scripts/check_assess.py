@@ -181,5 +181,17 @@ assert "Thesis summary: " + "word " * 299 + "word\n" in u and "word " * 301 not 
 assert "Current status: INTACT" in u and "(none)" in u and "[s1] Ts1" in u and "10-Q filed 2023-05-25, accession acc1" in u
 assert seen["terminal_tool"] == "submit_assessment" and seen["max_tool_calls"] == 4 and seen["output_model"] is Assessment
 assert [t["name"] for t in seen["tools"]] == ["search_sections", "get_section", "get_prior_assessments"]
+# Same-day later accession is hidden from the tools (spec 5)
+from thesis_monitor import tools as tmod  # noqa: E402
+hs = {"search_sections": lambda query, form_types=None, max_results=5: [
+          {"section_id": "acc0:X", "filing_date": "2023-05-20"}, {"section_id": "acc0:Y", "filing_date": "2023-05-25"},
+          {"section_id": "acc2:Z", "filing_date": "2023-05-25"}],
+      "get_section": lambda section_id, max_words=3000: {"section_id": section_id, "title": "t",
+                                                           "filing_date": "2023-05-25", "text": "x"}}
+amod._hide_later_same_day(hs, filing)  # filing is acc1, 2023-05-25
+assert [r["section_id"] for r in hs["search_sections"](query="q")] == ["acc0:X", "acc0:Y"]
+assert "error" in hs["get_section"](section_id="acc2:Z") and "error" not in hs["get_section"](section_id="acc1:Z")
+import inspect  # noqa: E402
+assert list(inspect.signature(hs["get_section"]).parameters) == ["section_id", "max_words"]
 print("assess(): OK")
 print("CHECK PASSED")
