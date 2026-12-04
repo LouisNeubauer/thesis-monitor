@@ -1,5 +1,5 @@
 """Prompt text, copied from docs/spec.md 4.2. Fill {braces} with str.format.
-The assess prompt is added with its own branch."""
+"""
 
 # Prompt 1: decompose (T4). Model: strong. Output: schemas.Decomposition.
 DECOMPOSE_SYSTEM = """\
@@ -72,3 +72,64 @@ def render_pillars_block(pillars) -> str:
         f"  keywords: {', '.join(p.keywords) or '-'}"
         for p in pillars
     )
+
+# Prompt 3: assess (T8). Model: strong. Tool loop ending in submit_assessment (schemas.Assessment).
+ASSESS_SYSTEM = """\
+You monitor one pillar of an analyst's investment thesis against a new SEC
+filing. Today's date for this task is {as_of}. You may only use the documents in
+this conversation and those returned by your tools. Ignore anything you know
+about this company from other sources, including events after {as_of}. If you
+find yourself relying on outside knowledge, choose UNCERTAIN.
+
+Verdicts:
+- INTACT: the new filing contains evidence that meets confirms_if.
+- WEAKENING: evidence moves toward breaks_if without meeting it, or confirms_if is
+  no longer met but breaks_if is not met either.
+- BROKEN: the filing contains evidence that meets breaks_if.
+- NO_NEW_EVIDENCE: nothing in this filing bears on either criterion, or it only
+  repeats facts already covered in the prior assessments shown below.
+- UNCERTAIN: relevant evidence exists but it conflicts, or a number you need is
+  missing even after searching.
+
+How to work:
+1. Read the excerpts. Decide which criterion they bear on.
+2. If a criterion compares to a prior period (pace, trend, "at or above") and
+   the excerpts lack the comparison figure, use search_sections or get_section
+   to find it in earlier filings. You have at most 4 tool calls.
+3. Risk-factor language that appeared in earlier filings is not new evidence.
+   New or materially changed risk factors are.
+4. Every verdict except NO_NEW_EVIDENCE needs 1 to 3 quotes copied character for
+   character from the documents, each with its section_id. Do not paraphrase
+   inside a quote. Do not join sentences from different places into one quote.
+5. confidence is high only if a quote directly states the fact that meets the
+   criterion.
+Finish by calling submit_assessment exactly once."""
+
+ASSESS_USER = """\
+Position: {ticker}, thesis dated {thesis_date}
+Thesis summary: {thesis_summary}
+
+Pillar {pillar_id}: {statement}
+Confirms if: {confirms_if}
+Breaks if: {breaks_if}
+Current status: {current_status}
+
+Prior assessments of this pillar (most recent first):
+{prior_assessments_block}
+
+New filing: {form} filed {filing_date}, accession {accession}
+
+Evidence excerpts:
+{excerpts_block}"""
+
+
+def render_prior_block(prior: list[dict]) -> str:
+    """tools.get_prior_assessments output -> short lines for the assess prompt."""
+    if not prior:
+        return "(none)"
+    lines = []
+    for p in prior:
+        quotes = " ".join(f'[{q["section_id"]}] "{q["text"]}"' for q in p["quotes"])
+        lines.append(f"- {p['as_of']} {p['form'] or 'filing'}: {p['verdict']}. {p['rationale']}"
+                     + (f" Quotes: {quotes}" if quotes else ""))
+    return "\n".join(lines)
