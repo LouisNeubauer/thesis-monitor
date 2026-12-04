@@ -25,8 +25,7 @@ Rules:
 6. evidence_sources names the filing sections where evidence would appear, using
    section names such as "10-K Item 1A Risk Factors", "10-Q MD&A",
    "10-Q Part II Item 2 Repurchases", "8-K Item 2.02", "8-K Item 5.02".
-7. keywords are words or short phrases that would likely appear in those sections.
-Call submit_pillars exactly once."""
+7. keywords are words or short phrases that would likely appear in those sections."""
 
 DECOMPOSE_USER = """\
 Ticker: {ticker}
@@ -50,8 +49,7 @@ Rules:
 2. Pick at most 4 sections per pillar, most relevant first.
 3. Boilerplate (cover page, signatures, exhibit index, forward-looking statement
    disclaimers) never counts.
-4. Return one entry for every pillar, touched or not.
-Call submit_routes exactly once."""
+4. Return one entry for every pillar, touched or not."""
 
 ROUTE_USER = """\
 Filing: {form} filed {filing_date} (accession {accession}). 8-K items: {items}
