@@ -132,7 +132,7 @@ All prompt text lives in `thesis_monitor/prompts.py`. Variables in `{braces}` ar
 
 #### Prompt 1: decompose (T4)
 
-Purpose: propose testable pillars. Model: strong. Inputs: ticker, company name, thesis date, thesis text. Terminal tool: `submit_pillars`.
+Purpose: propose testable pillars. Model: strong. Inputs: ticker, company name, thesis date, thesis text. Output: structured outputs (`messages.parse`), no tool.
 
 Output schema:
 
@@ -178,7 +178,6 @@ Rules:
    section names such as "10-K Item 1A Risk Factors", "10-Q MD&A",
    "10-Q Part II Item 2 Repurchases", "8-K Item 2.02", "8-K Item 5.02".
 7. keywords are words or short phrases that would likely appear in those sections.
-Call submit_pillars exactly once.
 
 USER
 Ticker: {ticker}
@@ -193,7 +192,7 @@ Thesis:
 
 #### Prompt 2: route (T6)
 
-Purpose: decide which pillars a filing touches and which sections to read. Model: fast. Inputs: approved pillars, filing metadata, a section table built by code (ID, title, word count, first 120 words, keyword hits per pillar). Terminal tool: `submit_routes`.
+Purpose: decide which pillars a filing touches and which sections to read. Model: fast. Inputs: approved pillars, filing metadata, a section table built by code (ID, title, word count, first 120 words, keyword hits per pillar). Output: structured outputs (`messages.parse`), no tool.
 
 Output schema:
 
@@ -223,7 +222,6 @@ Rules:
 3. Boilerplate (cover page, signatures, exhibit index, forward-looking statement
    disclaimers) never counts.
 4. Return one entry for every pillar, touched or not.
-Call submit_routes exactly once.
 
 USER
 Filing: {form} filed {filing_date} (accession {accession}). 8-K items: {items}
@@ -810,6 +808,9 @@ and sections, full text, keyword highlight. Never shows agent output.
 ```text
 thesis-monitor/
 ├── README.md
+├── docs/
+│   ├── spec.md
+│   └── examples/demo_thesis.md        (written by us, committed)
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
@@ -834,8 +835,7 @@ thesis-monitor/
 │   ├── test_parser.py   test_verify.py
 │   ├── test_point_in_time.py          test_state.py
 │   └── fixtures/        (one small public 10-Q and 8-K)
-├── data/
-│   ├── examples/demo_thesis.md        (written by us, committed)
+├── data/                              (never committed)
 │   ├── cache/                         (gitignored)
 │   └── private/                       (gitignored: theses, pillars, labels)
 └── reports/                           (results.md committed; raw csv optional)
@@ -932,7 +932,7 @@ The SEC requires a User-Agent with a contact email; the client throttles to
     # or replay from the command line
     python -m thesis_monitor.monitor --thesis demo --until 2024-06-15
 
-`data/examples/demo_thesis.md` is a thesis we wrote for setup testing.
+`docs/examples/demo_thesis.md` is a thesis we wrote for setup testing.
 
 ## Evaluation
 
@@ -953,7 +953,7 @@ Writes `reports/<run>/results.md`.
 
 The source theses are third-party write-ups and are not in the repo
 (`data/private/`, gitignored). To reproduce, add your own theses in the
-format of `eval/label_template.csv` and `data/examples/`.
+format of `eval/label_template.csv` and `docs/examples/`.
 
 ## Limitations
 
