@@ -145,3 +145,116 @@ def test_real_release_chunks_cleanly():
     assert "\n\n".join(chunks) == "\n\n".join(
         p for p in release.split("\n\n") if p.strip()
     )
+
+
+# --- split_sections ---------------------------------------------------------
+
+from thesis_monitor.parser import split_exhibit_sections, split_sections  # noqa: E402
+
+TENQ_ACC = "0000320193-24-000069"
+
+
+@pytest.fixture(scope="module")
+def tenq_sections(aapl_10q_text):
+    return split_sections(aapl_10q_text, "10-Q", TENQ_ACC)
+
+
+def test_10q_splits_into_items_with_good_quality(tenq_sections):
+    sections, quality = tenq_sections
+    assert quality == "ok"
+    assert len(sections) >= 10
+
+
+def test_section_id_matches_the_spec_example(tenq_sections):
+    """docs/spec.md section 5 gives 0000320193-24-000069:10Q-P2-I2 verbatim."""
+    sections, _ = tenq_sections
+    assert f"{TENQ_ACC}:10Q-P2-I2" in {s.section_id for s in sections}
+
+
+def test_part_numbers_are_arabic_not_roman(tenq_sections):
+    sections, _ = tenq_sections
+    codes = {s.code for s in sections}
+    assert "10Q-P2-I2" in codes
+    assert not any(c.startswith("10Q-PII") for c in codes)
+
+
+def test_the_same_item_number_in_both_parts_stays_distinct(tenq_sections):
+    """Part I Item 1 is financial statements; Part II Item 1 is legal
+    proceedings. Collapsing them would mix unrelated evidence."""
+    sections, _ = tenq_sections
+    by_code = {s.code: s for s in sections}
+    assert "Financial Statements" in by_code["10Q-P1-I1"].title
+    assert "Legal Proceedings" in by_code["10Q-P2-I1"].title
+
+
+def test_contents_rows_are_not_kept_as_sections(tenq_sections):
+    """Regression.
+
+    Apple omits "Item 3. Defaults Upon Senior Securities" from the body of this
+    10-Q, so its only heading match was the contents row. That row was being
+    kept as a section -- a quotable chunk of the contents table, sorted to the
+    top of the document because that is where the contents sit.
+    """
+    sections, _ = tenq_sections
+    for section in sections:
+        assert " | " not in section.title, f"contents row kept: {section.title!r}"
+
+
+def test_sections_come_out_in_document_order(tenq_sections):
+    sections, _ = tenq_sections
+    codes = [s.code for s in sections]
+    assert codes == sorted(codes, key=lambda c: codes.index(c))
+    assert codes[0] == "10Q-P1-I1"
+    assert codes.index("10Q-P1-I4") < codes.index("10Q-P2-I1")
+
+
+def test_word_counts_are_populated(tenq_sections):
+    sections, _ = tenq_sections
+    assert all(s.word_count > 0 for s in sections)
+    assert all(s.word_count == len(s.text.split()) for s in sections)
+
+
+def test_8k_splits_on_dotted_item_numbers():
+    body = html_to_text((FIXTURES / "8k_aapl_2024-05-02.htm").read_bytes())
+    sections, quality = split_sections(body, "8-K", "0000320193-24-000067")
+    assert quality == "ok"
+    codes = {s.code for s in sections}
+    assert "8K-I2.02" in codes      # results of operations
+    assert "8K-I9.01" in codes      # financial statements and exhibits
+
+
+def test_short_8k_is_not_forced_into_fallback():
+    """An 8-K with one item is normal, not a parse failure."""
+    text = "Item 5.02 Departure of Directors\n\nThe CFO resigned."
+    sections, quality = split_sections(text, "8-K", "acc")
+    assert quality == "ok"
+    assert len(sections) == 1
+
+
+def test_unparseable_10q_falls_back_to_chunks():
+    text = "\n\n".join(" ".join(["filler"] * 200) for _ in range(20))
+    sections, quality = split_sections(text, "10-Q", "acc")
+    assert quality == "fallback"
+    assert len(sections) > 1
+    assert all(s.title.startswith("chunk_") for s in sections)
+
+
+def test_empty_text_is_a_failed_parse():
+    sections, quality = split_sections("   ", "10-K", "acc")
+    assert quality == "failed"
+    assert sections == []
+
+
+def test_amendments_split_like_the_original_form():
+    text = "PART I\n\nItem 1. A\n\nx\n\nItem 2. B\n\ny\n\nItem 3. C\n\nz"
+    sections, quality = split_sections(text, "10-Q/A", "acc")
+    assert quality == "ok"
+    assert {s.code for s in sections} == {"10Q-P1-I1", "10Q-P1-I2", "10Q-P1-I3"}
+
+
+def test_exhibit_991_is_chunked():
+    text = html_to_text((FIXTURES / "8k_aapl_2024-05-02_ex99-1.htm").read_bytes())
+    sections = split_exhibit_sections(text, "0000320193-24-000067")
+    assert len(sections) >= 1
+    assert all(s.code.startswith("8K-EX991-") for s in sections)
+    assert all(s.word_count > 0 for s in sections)
