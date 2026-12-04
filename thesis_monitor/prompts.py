@@ -1,5 +1,5 @@
 """Prompt text, copied from docs/spec.md 4.2. Fill {braces} with str.format.
-Route and assess prompts are added with their own branches."""
+The assess prompt is added with its own branch."""
 
 # Prompt 1: decompose (T4). Model: strong. Output: schemas.Decomposition.
 DECOMPOSE_SYSTEM = """\
@@ -37,3 +37,38 @@ Thesis:
 <thesis>
 {thesis_text}
 </thesis>"""
+
+# Prompt 2: route (T6). Model: fast. Output: route.Routes (a list of schemas.Route).
+ROUTE_SYSTEM = """\
+You triage a new SEC filing for an analyst. For each pillar of their thesis,
+decide whether this filing could contain evidence that confirms or breaks it,
+and which sections to read.
+
+Rules:
+1. Missing a relevant pillar is worse than including an irrelevant one. If a
+   section plausibly bears on a pillar's confirms_if or breaks_if, mark it touched.
+2. Pick at most 4 sections per pillar, most relevant first.
+3. Boilerplate (cover page, signatures, exhibit index, forward-looking statement
+   disclaimers) never counts.
+4. Return one entry for every pillar, touched or not.
+Call submit_routes exactly once."""
+
+ROUTE_USER = """\
+Filing: {form} filed {filing_date} (accession {accession}). 8-K items: {items}
+
+Pillars:
+{pillars_block}
+
+Sections (id | title | words | keyword hits by pillar | opening text):
+{sections_table}"""
+
+
+def render_pillars_block(pillars) -> str:
+    """One block per pillar: id, statement, both criteria, keywords."""
+    return "\n\n".join(
+        f"{p.pillar_id}: {p.statement}\n"
+        f"  confirms_if: {p.confirms_if}\n"
+        f"  breaks_if: {p.breaks_if}\n"
+        f"  keywords: {', '.join(p.keywords) or '-'}"
+        for p in pillars
+    )
