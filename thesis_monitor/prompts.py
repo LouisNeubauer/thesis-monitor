@@ -49,8 +49,7 @@ Rules:
 2. Pick at most 4 sections per pillar, most relevant first.
 3. Boilerplate (cover page, signatures, exhibit index, forward-looking statement
    disclaimers) never counts.
-4. Return one entry for every pillar, touched or not.
-Call submit_routes exactly once."""
+4. Return one entry for every pillar, touched or not."""
 
 ROUTE_USER = """\
 Filing: {form} filed {filing_date} (accession {accession}). 8-K items: {items}
