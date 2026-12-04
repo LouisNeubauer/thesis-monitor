@@ -1,0 +1,14 @@
+# Runtime and test dependencies.
+# Spec section 9 says to pin these with `pip freeze` on Friday evening, as a
+# joint step, once both workstreams know what they actually import.
+#
+# Workstream B adds `anthropic` when llm.py lands; `pandas` and `streamlit`
+# arrive with the eval harness and the app. They are left out until something
+# imports them.
+
+requests
+beautifulsoup4
+lxml
+pydantic>=2
+python-dotenv
+pytest
