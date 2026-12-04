@@ -1,0 +1,64 @@
+# Thesis Monitor
+
+An agent that keeps re-checking an investment thesis after the stock is bought.
+
+## The problem
+
+When a fund buys a stock, the analyst writes down why: the **thesis**. It usually
+rests on 3–5 specific beliefs ("pillars"). After the purchase, the analyst moves on
+to the next idea. News and filings keep coming, but nobody checks them against the
+original reasons, so a thesis can quietly break for months before anyone notices.
+
+Investors call this **thesis drift**.
+
+## What the agent does
+
+1. Takes a written thesis and splits it into its pillars.
+2. Watches new public information for each covered company.
+3. Re-rates every pillar as **intact / weakening / broken**.
+4. Backs each rating with quotes from the source document, so the analyst can check
+   the reasoning instead of trusting a score.
+
+Everything is built on **publicly available data only** — no paid terminals, no
+non-public information.
+
+## Who it is for
+
+A fund analyst covering 30+ stocks who cannot manually re-read every filing for
+every name. The monitor runs alongside (not instead of) the quarterly thesis review.
+
+## Demo moment
+
+A pillar turns red right after a 10-Q is filed, with the sentence from the filing
+that caused it.
+
+## How we plan to evaluate it
+
+Take ~6 past theses whose outcome is already known, hide the outcome from the agent,
+and compare its pillar ratings against labels the team assigns by hand.
+
+Known risks with this evaluation:
+- Hand-labeling takes real time.
+- The model may already know what happened (hindsight leakage), so the test has to
+  control for that — e.g. by restricting the agent to documents available as of a
+  given date.
+
+## Candidate data sources (to be decided)
+
+Public, free sources we expect to start from:
+- SEC EDGAR filings — 10-K, 10-Q, 8-K
+- SEC Form 4 — insider transactions
+- Company press releases / investor relations pages
+
+Still to check: earnings call transcripts (availability of a free source), news.
+
+## Status
+
+Repo just created. Nothing is built yet. Next steps are not fixed — see
+[docs/open-questions.md](docs/open-questions.md).
+
+## Working on this together
+
+This is a shared repo. Suggested workflow:
+- Branch per piece of work, open a pull request, no direct pushes to `main`.
+- Keep raw downloaded filings out of git (see `.gitignore`).

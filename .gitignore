@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+*.egg-info/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+
+# Secrets and config
+.env
+.env.*
+!.env.example
+
+# Data: never commit downloaded filings or scraped documents
+data/
+cache/
+*.csv
+*.parquet
+*.jsonl
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/
