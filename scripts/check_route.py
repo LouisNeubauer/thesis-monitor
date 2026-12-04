@@ -94,7 +94,7 @@ filing = FilingRecord(accession="acc", cik="1", form="8-K", filing_date="2023-05
 out = rmod.route(filing, secs, pillars, run_id="r")
 rmod.llm.call_structured = real
 assert "8-K items: 2.02, 9.01" in seen["user"] and "P2: P2" in seen["user"] and "acc:REPO |" in seen["user"]
-assert seen["output_model"] is rmod.Routes and seen["step"] == "route"
+assert seen["output_model"] is rmod.Routes and seen["step"] == "route" and seen["max_tokens"] == 8000
 assert [r.pillar_id for r in out] == ["P1", "P2", "P3"]
 print("route() with stubbed LLM: OK")
 print("CHECK PASSED")

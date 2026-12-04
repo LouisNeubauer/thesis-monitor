@@ -68,6 +68,34 @@ def build_excerpts(sections: list[Section], pillar: Pillar, budget_words: int) -
     return "\n\n".join(blocks) or "(no excerpts)"
 
 
+def _hide_later_same_day(handlers: dict, filing: FilingRecord) -> None:
+    """Spec 5: on the filing's own date, sections of a later accession are not known yet.
+    make_tools only binds as_of, so filter here (section_id is '<accession>:<code>')."""
+    def later(section_id: str, filing_date: str | None = None) -> bool:
+        acc = str(section_id).split(":")[0]
+        return acc > filing.accession and filing_date in (None, filing.filing_date)
+
+    search, get = handlers["search_sections"], handlers["get_section"]
+
+    def search_sections(**kw):
+        out = search(**kw)
+        if not isinstance(out, list):
+            return out
+        return [r for r in out if not later(r.get("section_id", ""), r.get("filing_date"))]
+
+    def get_section(section_id, **kw):
+        out = get(section_id=section_id, **kw)
+        if isinstance(out, dict) and "error" not in out and later(out["section_id"], out["filing_date"]):
+            return {"error": f"No section {section_id} available as of {filing.filing_date}. "
+                             "Use search_sections to find section ids."}
+        return out
+
+    import inspect  # keep the original signatures so run_tool_loop can check argument names
+    search_sections.__signature__ = inspect.signature(search)
+    get_section.__signature__ = inspect.signature(get)
+    handlers["search_sections"], handlers["get_section"] = search_sections, get_section
+
+
 def assess(conn, thesis_row, pillar: Pillar, current_status: str,
            filing: FilingRecord, routed: list[Section], run_id: str
            ) -> tuple[Assessment, list[dict]]:
@@ -75,6 +103,7 @@ def assess(conn, thesis_row, pillar: Pillar, current_status: str,
     as_of = filing.filing_date
     specs, handlers = tools.make_tools(conn, thesis_row["cik"], as_of, run_id,
                                        f"{thesis_row['thesis_id']}:")
+    _hide_later_same_day(handlers, filing)
     summary, _ = tools._first_words(Path(thesis_row["text_path"]).read_text(), SUMMARY_WORDS)
     user = prompts.ASSESS_USER.format(
         ticker=thesis_row["ticker"], thesis_date=thesis_row["thesis_date"], thesis_summary=summary,
