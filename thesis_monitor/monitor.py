@@ -12,7 +12,7 @@ from thesis_monitor import assess, config, db, route, state
 from thesis_monitor.schemas import FilingRecord, Pillar
 
 FAR_FUTURE = "9999-12-31"
-BUDGET_USD = 2.0  # per run_id; raise with --budget
+BUDGET_USD = 2.0  # per run_timeline call (one "agent run"); the CLI's --budget sets it
 PRICE_PER_MTOK = {"claude-opus-5-5": (4.0, 20.0), "claude-sonnet-5-5": (2.0, 10.0),
                   "claude-haiku-5-5": (0.10, 0.50)}  # (input, output) USD, from the claude-api docs
 
@@ -60,6 +60,30 @@ def _record_failure(conn, run_id: str, category: str, pillar_uid: str, accession
                      (uuid.uuid4().hex, run_id, category, pillar_uid, accession, detail[:2000]))
 
 
+def _no_sections(conn, thesis_id: str, todo: list[Pillar], filing: FilingRecord, run_id: str,
+                 parse_quality: str) -> None:
+    """Nothing to read: no router call. Statuses carry forward, the failure is logged, and
+    for a 10-K/10-Q each pillar gets a review alert, since a missed one could hide evidence."""
+    _record_failure(conn, run_id, "no_sections", None, filing.accession, f"parse_quality={parse_quality}")
+    major = filing.form.split("/")[0] in ("10-K", "10-Q")
+    with conn:
+        for p in todo:
+            uid = f"{thesis_id}:{p.pillar_id}"
+            cur = state.current_status(conn, uid, run_id)
+            conn.execute("INSERT INTO status_history (run_id, pillar_uid, as_of, accession, old_status,"
+                         " new_status, assessment_id, changed) VALUES (?, ?, ?, ?, ?, ?, NULL, 0)",
+                         (run_id, uid, filing.filing_date, filing.accession, cur, cur))
+            if major:
+                reason = f"{filing.form} has no parsed sections"
+                conn.execute(
+                    "INSERT INTO alerts (alert_id, run_id, pillar_uid, accession, as_of, old_status,"
+                    " new_status, kind, needs_review, reason, card_line) VALUES (?, ?, ?, ?, ?, ?, ?, 'review', 1, ?, ?)",
+                    (uuid.uuid4().hex, run_id, uid, filing.accession, filing.filing_date, cur, cur,
+                     json.dumps([reason]),
+                     f"{p.pillar_id} review: {reason}. {filing.form} filed {filing.filing_date}. "
+                     f"Suggested action: {state.REVIEW_ACTION}"))
+
+
 def process_filing(conn, thesis_id: str, accession: str, run_id: str) -> list[dict]:
     """Route, then for each touched pillar: assess, verify, apply. Returns state changes.
     Every approved pillar gets a status_history row for this filing (untouched ones carry
@@ -80,6 +104,9 @@ def process_filing(conn, thesis_id: str, accession: str, run_id: str) -> list[di
     pq_row = conn.execute("SELECT parse_quality FROM filings WHERE accession = ?", (accession,)).fetchone()
     parse_quality = (pq_row["parse_quality"] if pq_row else None) or "ok"
 
+    if not sections or parse_quality == "failed":
+        _no_sections(conn, thesis_id, todo, filing, run_id, parse_quality)
+        return []
     routes = {r.pillar_id: r for r in route.route(filing, sections, todo, run_id)}
     by_id = {s.section_id: s for s in sections}
     changes = []
@@ -114,11 +141,11 @@ def process_filing(conn, thesis_id: str, accession: str, run_id: str) -> list[di
     return changes
 
 
-def run_timeline(conn, thesis_id: str, until: str, run_id: str, budget_usd: float = BUDGET_USD) -> None:
+def run_timeline(conn, thesis_id: str, until: str, run_id: str) -> None:
     """Process all filings from thesis_date to until in order. Skips filings
     already processed for this run_id. Stops at the first filing with a failure:
     status must be applied in date order, so later filings wait until a rerun
-    fills the gap. Also stops once the run has spent budget_usd (llm_calls tokens)."""
+    fills the gap. Also stops once this call has spent BUDGET_USD (llm_calls tokens)."""
     from thesis_monitor import retrieval  # Workstream A
 
     thesis = _thesis(conn, thesis_id)
@@ -126,15 +153,16 @@ def run_timeline(conn, thesis_id: str, until: str, run_id: str, budget_usd: floa
     if not wanted:
         print(f"{thesis_id}: no approved pillars; approve some first")
         return
+    spent_before = run_cost(conn, run_id)  # run_ids accumulate (e.g. "app"); cap this call only
     filings = sorted(retrieval.filings_for(conn, thesis["cik"], until, start=thesis["thesis_date"]),
                      key=lambda f: (f.filing_date, f.accession))  # spec 5: point-in-time order
     for f in filings:
         if wanted <= _done_pillars(conn, run_id, f.accession):  # every approved pillar done
             continue
-        spent = run_cost(conn, run_id)
-        if spent >= budget_usd:
-            print(f"Stopped: run {run_id} has spent ${spent:.2f} of ${budget_usd:.2f}. "
-                  "Rerun with a higher --budget to continue.")
+        spent = run_cost(conn, run_id) - spent_before
+        if spent >= BUDGET_USD:
+            print(f"Stopped: this run spent ${spent:.2f} of its ${BUDGET_USD:.2f} budget. "
+                  "Run again to continue (or raise --budget).")
             return
         try:
             changes = process_filing(conn, thesis_id, f.accession, run_id)
@@ -160,6 +188,7 @@ def run_timeline(conn, thesis_id: str, until: str, run_id: str, budget_usd: floa
 
 
 def main() -> None:
+    global BUDGET_USD  # --budget sets the cap that run_timeline reads
     ap = argparse.ArgumentParser(description="Replay a position's filings up to a date.")
     ap.add_argument("--thesis", required=True)
     ap.add_argument("--until", required=True, help="ISO date, e.g. 2024-06-15")
@@ -168,7 +197,8 @@ def main() -> None:
     args = ap.parse_args()
     with closing(db.connect()) as conn:
         db.init_db(conn)
-        run_timeline(conn, args.thesis, args.until, args.run_id, args.budget)
+        BUDGET_USD = args.budget
+        run_timeline(conn, args.thesis, args.until, args.run_id)
 
 
 if __name__ == "__main__":
