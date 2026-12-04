@@ -2,19 +2,8 @@
 
 Spec: docs/spec.md sections 5 and 6.3.
 
-NOTE ON SCOPE (Workstream A, Fri Dec 4)
----------------------------------------
-The spec's public functions `list_filings()` and `download_filing()` return and
-accept `FilingRecord`, which lives in the shared `schemas.py`. That file does
-not exist yet (it is written jointly -- spec section 11). So the real work lives
-in the functions below, which use plain dicts with exactly the FilingRecord
-field names. Once schemas.py exists, `list_filings` and `download_filing` are
-thin wrappers:
-
-    def list_filings(cik, start, end, forms=("10-K","10-Q","8-K")):
-        return [FilingRecord(**d) for d in list_filing_dicts(cik, start, end, forms)]
-
-Nothing below needs to change.
+`list_filing_dicts` and `download_documents` do the work in plain dicts;
+`list_filings` and `download_filing` are the spec's public wrappers over them.
 """
 
 from __future__ import annotations
@@ -293,3 +282,103 @@ def download_documents(
                 break
 
     return out
+
+
+# --- public API (spec section 6.3) ------------------------------------------
+
+import json  # noqa: E402
+
+from .schemas import FilingRecord  # noqa: E402
+
+
+def list_filings(
+    cik: str,
+    start: str,
+    end: str,
+    forms: tuple[str, ...] = DEFAULT_FORMS,
+) -> list[FilingRecord]:
+    """Filings with start <= filing_date <= end, sorted by (filing_date, accession).
+
+    Amendments are included and flagged. Older submissions pages are read when
+    the window reaches back past the main file.
+    """
+    return [FilingRecord(**row) for row in list_filing_dicts(cik, start, end, forms)]
+
+
+def download_filing(rec: FilingRecord) -> dict[str, Path]:
+    """Download a filing's primary document and, for 8-Ks, exhibit 99.1."""
+    return download_documents(rec.cik, rec.accession, rec.primary_doc, rec.form)
+
+
+def ingest(conn, ticker: str, start: str, end: str) -> int:
+    """Fetch, parse and store every filing for a ticker in a date window.
+
+    resolve -> list -> download -> parse -> insert filings and sections.
+    Returns the number of filings ingested.
+
+    Idempotent: rows are written with INSERT OR REPLACE and cached documents are
+    never re-downloaded, so running it twice costs almost nothing and changes
+    nothing. That matters because eval runs call it to top up missing filings.
+    """
+    from . import parser  # local import keeps module import cheap
+
+    cik, _company = resolve_cik(ticker)
+    records = list_filings(cik, start, end)
+
+    for rec in records:
+        paths = download_filing(rec)
+        sections: list = []
+        quality = "failed"
+
+        primary = paths.get("primary")
+        if primary is not None:
+            text = parser.html_to_text(primary.read_bytes())
+            sections, quality = parser.split_sections(text, rec.form, rec.accession)
+
+        # An 8-K's numbers are usually in the press release, not the 8-K body,
+        # so the exhibit is split into its own sections and appended.
+        exhibit = paths.get("ex99_1")
+        if exhibit is not None:
+            exhibit_text = parser.html_to_text(exhibit.read_bytes())
+            sections.extend(
+                parser.split_exhibit_sections(exhibit_text, rec.accession, rec.form)
+            )
+
+        local_dir = str(primary.parent) if primary is not None else None
+        primary_url = (
+            ARCHIVE_DIR_URL.format(
+                cik_int=str(int(rec.cik)), acc_nodash=_acc_nodash(rec.accession)
+            )
+            + f"/{rec.primary_doc}"
+        )
+
+        conn.execute(
+            """INSERT OR REPLACE INTO filings
+               (accession, cik, form, filing_date, report_date, items,
+                primary_url, local_dir, is_amendment, parse_quality)
+               VALUES (?,?,?,?,?,?,?,?,?,?)""",
+            (
+                rec.accession, rec.cik, rec.form, rec.filing_date, rec.report_date,
+                json.dumps(rec.items), primary_url, local_dir,
+                int(rec.is_amendment), quality,
+            ),
+        )
+
+        for section in sections:
+            # split_sections cannot know the filing date, so it is stamped here.
+            # retrieval filters on it for every point-in-time read.
+            section.filing_date = rec.filing_date
+            conn.execute(
+                """INSERT OR REPLACE INTO sections
+                   (section_id, accession, cik, form, filing_date,
+                    code, title, text, word_count)
+                   VALUES (?,?,?,?,?,?,?,?,?)""",
+                (
+                    section.section_id, section.accession, rec.cik, section.form,
+                    section.filing_date, section.code, section.title,
+                    section.text, section.word_count,
+                ),
+            )
+
+    conn.commit()
+    return len(records)

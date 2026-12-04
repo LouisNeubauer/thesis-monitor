@@ -5,12 +5,8 @@ moves a pillar's status must carry at least one quote that code has matched
 against the cached filing text. The model can be wrong about what a filing
 means, but it cannot invent a sentence that is not there.
 
-NOTE ON SCOPE (Workstream A, Fri Dec 4)
----------------------------------------
-`verify_quote()` and `verify_assessment()` return `VerifiedQuote` / take
-`Assessment`, which live in the shared `schemas.py` (not written yet -- spec
-section 11). The matching logic below is complete and schema-free; those two
-functions become thin wrappers over `locate_quote()` once schemas.py lands.
+`locate_quote()` does the matching; `verify_quote()` and `verify_assessment()`
+are the spec's public wrappers over it.
 """
 
 from __future__ import annotations
@@ -133,3 +129,57 @@ def locate_quote(quote_text: str, section_text: str) -> tuple[str, int | None, i
         return "normalized", original_offset, paragraph_number(section_text, original_offset)
 
     return "none", None, None
+
+
+# --- public API (spec section 6.3) ------------------------------------------
+
+from .schemas import Assessment, Quote, VerifiedQuote  # noqa: E402
+
+
+def verify_quote(quote: Quote, section_text: str) -> VerifiedQuote:
+    """Check one quote against the text of the section it cites."""
+    match_type, char_offset, paragraph_no = locate_quote(quote.text, section_text)
+    return VerifiedQuote(
+        section_id=quote.section_id,
+        text=quote.text,
+        match_type=match_type,
+        char_offset=char_offset,
+        paragraph_no=paragraph_no,
+    )
+
+
+def verify_assessment(conn, a: Assessment) -> list[VerifiedQuote]:
+    """Verify every quote in an assessment, in the order the model gave them.
+
+    A quote whose section_id does not exist comes back as match_type 'none'
+    rather than raising: a model that invents a section id has failed
+    verification exactly as surely as one that invents a sentence, and
+    state.py's rule is the same either way (only 'exact' and 'normalized'
+    count as verified).
+
+    No as_of is needed here. The assessor could only ever have been shown
+    sections that retrieval already bounded by as_of, and state.py separately
+    requires a status-moving quote to come from the filing being assessed.
+    """
+    verified: list[VerifiedQuote] = []
+
+    for quote in a.quotes:
+        row = conn.execute(
+            "SELECT text FROM sections WHERE section_id = ?", (quote.section_id,)
+        ).fetchone()
+
+        if row is None:
+            verified.append(
+                VerifiedQuote(
+                    section_id=quote.section_id,
+                    text=quote.text,
+                    match_type="none",
+                    char_offset=None,
+                    paragraph_no=None,
+                )
+            )
+            continue
+
+        verified.append(verify_quote(quote, row["text"]))
+
+    return verified
