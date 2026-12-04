@@ -32,7 +32,12 @@ def keyword_hits(section: Section, keywords: list[str]) -> int:
     Lookarounds instead of \\b so keywords like "U.S." or "10%" still match."""
     # ponytail: spec 6.3 puts keyword_hits in retrieval.py (Workstream A); switch the
     # import to retrieval.keyword_hits when it lands so router and baseline count alike.
-    return sum(len(re.findall(rf"(?<!\w){re.escape(k.strip())}(?!\w)", section.text, re.IGNORECASE))
+    return count_keywords(section.text, keywords)
+
+
+def count_keywords(text: str, keywords: list[str]) -> int:
+    """keyword_hits on plain text (assess counts per paragraph)."""
+    return sum(len(re.findall(rf"(?<!\w){re.escape(k.strip())}(?!\w)", text, re.IGNORECASE))
                for k in keywords if k.strip())
 
 
