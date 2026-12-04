@@ -25,8 +25,7 @@ Rules:
 6. evidence_sources names the filing sections where evidence would appear, using
    section names such as "10-K Item 1A Risk Factors", "10-Q MD&A",
    "10-Q Part II Item 2 Repurchases", "8-K Item 2.02", "8-K Item 5.02".
-7. keywords are words or short phrases that would likely appear in those sections.
-Call submit_pillars exactly once."""
+7. keywords are words or short phrases that would likely appear in those sections."""
 
 DECOMPOSE_USER = """\
 Ticker: {ticker}
