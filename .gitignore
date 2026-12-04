@@ -17,11 +17,10 @@ node_modules/
 !.env.example
 
 # Data: never commit downloaded filings or scraped documents
-data/
-cache/
-*.csv
-*.parquet
-*.jsonl
+data/private/
+data/cache/
+data/*.db
+reports/*/per_item.csv
 
 # OS / editor
 .DS_Store
