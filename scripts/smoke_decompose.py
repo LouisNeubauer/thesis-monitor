@@ -15,7 +15,7 @@ from thesis_monitor import db  # noqa: E402
 from thesis_monitor.decompose import decompose  # noqa: E402
 from thesis_monitor.schemas import Decomposition  # noqa: E402
 
-text = Path("data/examples/demo_thesis.md").read_text()
+text = Path("docs/examples/demo_thesis.md").read_text()
 d = decompose(text, ticker="COST", company="Costco Wholesale Corporation",
               thesis_date="2023-03-15", run_id=db.new_run_id("smoke"))
 
