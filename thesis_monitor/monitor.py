@@ -100,9 +100,7 @@ def process_filing(conn, thesis_id: str, accession: str, run_id: str) -> list[di
     filing: FilingRecord = next(f for f in retrieval.filings_for(conn, thesis["cik"], FAR_FUTURE)
                                 if f.accession == accession)
     sections = retrieval.sections_for_filing(conn, accession)
-    # ponytail: parse_quality is filing metadata with no retrieval function yet; read directly.
-    pq_row = conn.execute("SELECT parse_quality FROM filings WHERE accession = ?", (accession,)).fetchone()
-    parse_quality = (pq_row["parse_quality"] if pq_row else None) or "ok"
+    parse_quality = retrieval.parse_quality_for(conn, accession)
 
     if not sections or parse_quality == "failed":
         _no_sections(conn, thesis_id, todo, filing, run_id, parse_quality)

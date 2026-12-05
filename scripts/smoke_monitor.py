@@ -50,10 +50,12 @@ def verify_assessment(conn, a):  # stand-in for Louis's verify: whitespace-norma
                           else "none", char_offset=0, paragraph_no=2) for q in a.quotes]
 
 
-sys.modules["thesis_monitor.retrieval"] = types.SimpleNamespace(
+import thesis_monitor.retrieval as _R  # noqa: E402  real module; fake only the DB readers
+vars(_R).update(
     filings_for=lambda conn, cik, as_of, start=None: [f for f in FILINGS if f.filing_date <= as_of
                                                       and (start is None or f.filing_date >= start)],
     sections_for_filing=lambda conn, acc: SECS[acc], get_section=get_section,
+    parse_quality_for=lambda conn, acc: "ok",
     search_sections=lambda conn, cik, as_of, q, forms, n: [
         {"section_id": s.section_id, "form": s.form, "filing_date": s.filing_date, "title": s.title,
          "snippet": s.text[:600]} for s in ALL.values() if s.filing_date <= as_of and "COVER" not in s.section_id][:n])

@@ -15,7 +15,8 @@ from contextlib import closing  # noqa: E402
 
 import anthropic  # noqa: E402
 
-sys.modules["thesis_monitor.retrieval"] = types.SimpleNamespace(
+import thesis_monitor.retrieval as _R  # noqa: E402  real module; fake only the DB readers
+vars(_R).update(
     filings_for=lambda *a: [], search_sections=lambda *a: [{"section_id": "s1"}],
     get_section=lambda *a: (_ for _ in ()).throw(KeyError(a[1])))
 

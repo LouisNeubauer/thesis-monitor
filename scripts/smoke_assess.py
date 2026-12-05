@@ -40,7 +40,8 @@ def get_section(conn, section_id, as_of):
     return s
 
 
-sys.modules["thesis_monitor.retrieval"] = types.SimpleNamespace(
+import thesis_monitor.retrieval as _R  # noqa: E402  real module; fake only the DB readers
+vars(_R).update(
     filings_for=lambda conn, cik, as_of: [f for f in FILINGS if f.filing_date <= as_of],
     get_section=get_section,
     search_sections=lambda conn, cik, as_of, query, forms, n: [

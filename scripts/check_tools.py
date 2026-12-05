@@ -38,7 +38,8 @@ def stub_get_section(conn, section_id, as_of):
 FILINGS = [FilingRecord(accession="a0", cik="1", form="8-K", filing_date="2023-03-02", primary_doc="x"),
            FilingRecord(accession="a1", cik="1", form="10-Q", filing_date="2023-05-25", primary_doc="x"),
            FilingRecord(accession="a9", cik="1", form="10-Q", filing_date="2024-05-25", primary_doc="x")]
-sys.modules["thesis_monitor.retrieval"] = types.SimpleNamespace(
+import thesis_monitor.retrieval as _R  # noqa: E402  real module; fake only the DB readers
+vars(_R).update(
     filings_for=lambda conn, cik, as_of: [f for f in FILINGS if f.cik == cik and f.filing_date <= as_of],
     search_sections=lambda *a: calls.append(a) or [{"section_id": "a1:MDA"}],
     get_section=stub_get_section)
