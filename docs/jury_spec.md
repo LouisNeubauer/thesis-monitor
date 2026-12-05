@@ -1,6 +1,6 @@
 # SPEC: AI labeling jury
 
-Replaces most hand labeling (docs/spec.md section 7) because there is no time for 2 × 96 human labels before Tue Dec 8.
+Replaces hand labeling (docs/spec.md section 7) because there is no time for 2 × 96 human labels before Tue Dec 8.
 
 ## What to build
 
@@ -12,6 +12,8 @@ One script, `scripts/label_jury.py`, run from the repo root.
 4. **Vote.** 3/3 or 2/3 agreement gives the jury label. A 3-way split, or a 2/3 vote where the third judge says BROKEN, goes to the human queue.
 5. **Human queue.** `human_queue.csv` holds every disputed row plus 15 random rows the jury agreed on (fixed seed). Its columns match `label_template.csv`, plus the evidence pack path. Nicolas and Louis split it.
 6. **Merge.** `--merge` writes `labels_final.csv`: human labels where given, jury labels otherwise. It also prints the jury-vs-human agreement on the 15 audit rows.
+
+Update, Dec 5: no human labeling was done. `--merge --jury-only` writes `labels_final.csv` from the jury alone. The 6 disputed rows, all 2-of-3 votes where the third judge said BROKEN, take the majority label. The human queue and the 15-row audit are not used, so the jury's accuracy against humans is unknown.
 
 Outputs go to `data/private/eval/jury/` (gitignored): `packs/`, `votes.csv`, `jury_labels.csv`, `human_queue.csv`.
 
@@ -29,8 +31,8 @@ Budget: stops at $15 of spend for the run (`run_cost`). Reruns skip rows whose v
 1. Offline check `scripts/check_jury.py` (no API calls): masking removes every `mask_terms` entry from a pack, evidence stays inside the quarter, voting and queue rules on hand-made votes, and the merge output loads with `eval.dataset.load_labels`.
 2. Smoke run on Haiku for 2 rows (`--limit 2 --model claude-haiku-5-5`): valid votes saved, costs logged.
 3. Full run on Sonnet: 240 votes, cost under $15, queue size reported.
-4. After the humans label the queue: `labels_final.csv` has 80 rows, loads cleanly, and the audit agreement is reported.
+4. `--merge --jury-only` writes 80 rows, all marked `jury`, that load with `eval.dataset.load_labels`.
 
 ## Must be disclosed
 
-README "Deviations from the spec": labels are an AI-jury majority with human labels on disputed rows. Jury accuracy is measured on a 15-row human audit sample. The evidence packs use keyword ranking, so evidence without those keywords can be missed.
+README "Deviations from the spec": every label comes from the AI jury's majority vote, with no human check. The evidence packs use keyword ranking, so evidence without those keywords can be missed.

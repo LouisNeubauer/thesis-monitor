@@ -99,4 +99,31 @@ with tempfile.TemporaryDirectory() as d:
         except ValueError:
             pass
 
+# 10. Jury-only merge: a disputed 2-of-3 row takes the majority and its evidence, every
+#     row is marked "jury", and a 3-way split is refused.
+with tempfile.TemporaryDirectory() as d:
+    out = Path(d)
+    jury = [{"thesis_id": "t1", "pillar_id": "P1", "quarter": q, "jury_label": lab, "status": "",
+             "votes": votes, "pack": "", "evidence_accession": "", "evidence_note": "", "queue": ""}
+            for q, lab, votes in [("Q1", "INTACT", "INTACT/INTACT/INTACT"),
+                                  ("Q2", "", "WEAKENING/BROKEN/WEAKENING")]]
+    expected = {("t1", "P1", "Q1"), ("t1", "P1", "Q2")}
+    J._write(out / "jury_labels.csv", list(jury[0]), [list(r.values()) for r in jury])
+    votes = [["t1", "P1", "Q2", j, lab, acc, "q", "r", J.MODEL, "h"]
+             for j, lab, acc in [("short_seller", "WEAKENING", "acc-w"), ("portfolio_manager", "BROKEN", "acc-b"),
+                                 ("forensic_accountant", "WEAKENING", "acc-w2")]]
+    J._write(out / "votes.csv", J.VOTE_COLS, votes)
+    n, resolved = J.merge_jury_only(out, out / "labels_final.csv", expected)
+    assert (n, resolved) == (2, 1), (n, resolved)
+    with (out / "labels_final.csv").open() as f:
+        final = {r["quarter"]: (r["label"], r["evidence_accession"], r["source"]) for r in csv.DictReader(f)}
+    assert final == {"Q1": ("INTACT", "", "jury"), "Q2": ("WEAKENING", "acc-w", "jury")}, final
+    jury[1]["votes"] = "INTACT/WEAKENING/BROKEN"
+    J._write(out / "jury_labels.csv", list(jury[0]), [list(r.values()) for r in jury])
+    try:
+        J.merge_jury_only(out, out / "labels_final.csv", expected)
+        raise AssertionError("jury-only merge accepted a 3-way split")
+    except ValueError:
+        pass
+
 print("CHECK PASSED")

@@ -246,6 +246,34 @@ def merge(out_dir: Path, final_path: Path, expected: set) -> tuple[int, int, int
     return len(rows), agree, audit
 
 
+def merge_jury_only(out_dir: Path, final_path: Path, expected: set, model: str = MODEL) -> tuple[int, int]:
+    """Write labels_final.csv from the jury alone, with no human labels. A disputed
+    row takes its 2-of-3 majority; a 3-way split has no majority and raises.
+    Returns (rows written, disputed rows resolved by majority)."""
+    jury = {(r["thesis_id"], r["pillar_id"], r["quarter"]): r for r in _read(out_dir / "jury_labels.csv")}
+    if set(jury) != expected:
+        raise ValueError(f"jury_labels.csv has {len(jury)} rows, expected {len(expected)}: "
+                         "finish the jury run first")
+    votes: dict[tuple, list[dict]] = {}
+    for v in _read(out_dir / "votes.csv"):
+        if v["model"] == model:
+            votes.setdefault((v["thesis_id"], v["pillar_id"], v["quarter"]), []).append(v)
+    rows, resolved = [], 0
+    for k, r in jury.items():
+        label, evidence, note = r["jury_label"], r["evidence_accession"], r["evidence_note"]
+        if not label:
+            top, n = Counter(r["votes"].split("/")).most_common(1)[0]
+            if n < 2:
+                raise ValueError(f"{k}: 3-way split ({r['votes']}) has no majority")
+            first = next(v for v in votes[k] if v["label"] == top)
+            label, evidence, note = top, first["evidence_accession"], f"jury majority: {first['quote'][:200]}"
+            resolved += 1
+        rows.append([*k, label, evidence, note, "", "jury"])
+    _write(final_path, TEMPLATE_COLS + ["source"], rows)
+    load_labels(final_path)  # fail here, not in the eval, if anything is malformed
+    return len(rows), resolved
+
+
 # --- files ---------------------------------------------------------------------
 
 
@@ -375,12 +403,18 @@ def main() -> None:
     ap.add_argument("--budget", type=float, default=15.0, help="USD cap for this run")
     ap.add_argument("--limit", type=int, help="only the first N rows (smoke test)")
     ap.add_argument("--merge", action="store_true", help="write labels_final.csv from the filled queue")
+    ap.add_argument("--jury-only", action="store_true",
+                    help="with --merge: no human labels; disputed rows take the jury majority")
     a = ap.parse_args()
     if a.merge:
         with closing(db.connect()) as conn:
             expected = {(t["thesis_id"], p["pillar_id"], q) for t, p, q in load_rows(conn, EVAL_DIR)}
-        n, agree, audit = merge(EVAL_DIR / "jury", EVAL_DIR / "labels_final.csv", expected)
-        print(f"labels_final.csv: {n} rows; jury matched humans on {agree}/{audit} audit rows")
+        if a.jury_only:
+            n, resolved = merge_jury_only(EVAL_DIR / "jury", EVAL_DIR / "labels_final.csv", expected, a.model)
+            print(f"labels_final.csv: {n} rows, all from the jury; {resolved} disputed rows took the majority")
+        else:
+            n, agree, audit = merge(EVAL_DIR / "jury", EVAL_DIR / "labels_final.csv", expected)
+            print(f"labels_final.csv: {n} rows; jury matched humans on {agree}/{audit} audit rows")
     else:
         run(a.model, a.budget, a.limit)
 
