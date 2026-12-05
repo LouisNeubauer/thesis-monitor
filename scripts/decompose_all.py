@@ -27,8 +27,10 @@ def main(theses_path: str = "data/private/eval/theses.jsonl") -> None:
             if conn.execute("SELECT 1 FROM pillars WHERE thesis_id = ?", (tid,)).fetchone():
                 print(f"{tid}: already has pillars, skipped")
                 continue
+            # text_path is relative to theses.jsonl; store the resolved path so assess.py finds it.
+            text_path = str(Path(theses_path).parent / t["text_path"])
             try:
-                text = Path(t["text_path"]).read_text()  # fail on a bad path before any write
+                text = Path(text_path).read_text()  # fail on a bad path before any write
                 cik, company = resolve_cik(t["ticker"])
                 conn.execute(
                     # Only a duplicate thesis_id is ignored; a bad split still fails
@@ -37,7 +39,7 @@ def main(theses_path: str = "data/private/eval/theses.jsonl") -> None:
                     " window_end, text_path, split) VALUES (?, ?, ?, ?, ?, ?, ?, ?)"
                     " ON CONFLICT(thesis_id) DO NOTHING",
                     (tid, t["ticker"], cik, company, t["thesis_date"], t.get("window_end"),
-                     t["text_path"], t.get("split")),
+                     text_path, t.get("split")),
                 )
                 # Commit now: llm.py logs the call on its own connection, and an open
                 # write here would lock it out ("database is locked") after the paid call.
