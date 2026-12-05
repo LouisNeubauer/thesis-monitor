@@ -144,7 +144,15 @@ from .schemas import Section  # noqa: E402
 
 # A heading sits at the start of its own line. Filings write them as
 # "Item 1.", "Item 1A.", "ITEM 7A." and, for 8-Ks, "Item 2.02".
-_ITEM_RE = re.compile(r"^[ \t]*Item[ \t]+(\d{1,2}[A-Z]?)[ \t]*\.", re.IGNORECASE | re.MULTILINE)
+# Most filers write "Item 7. Management's Discussion"; Costco and others write
+# "Item 7-Management's Discussion". html_to_text has already folded en/em
+# dashes to ASCII "-", so matching [.\-:] covers every form we have seen. A
+# separator is still required: a bare "Item 7" starting a line is a
+# cross-reference far more often than a heading.
+_ITEM_RE = re.compile(
+    r"^[ \t]*Item[ \t]+(\d{1,2}[A-Z]?)[ \t]*[.\-:]",
+    re.IGNORECASE | re.MULTILINE,
+)
 _EIGHTK_ITEM_RE = re.compile(r"^[ \t]*Item[ \t]+(\d\.\d\d)", re.IGNORECASE | re.MULTILINE)
 _PART_RE = re.compile(r"^[ \t]*PART[ \t]+(IV|III|II|I)\b", re.IGNORECASE | re.MULTILINE)
 
@@ -231,12 +239,14 @@ def _drop_contents_rows(
     of the contents table into a quotable section, placed at the top of the
     document. Dropping these entirely is right: the item genuinely is not there.
 
-    If every candidate looks like a contents row we keep them all, because then
-    the document is probably laid out in a way we have not seen and some text is
-    better than none.
+    If every candidate looks like a contents row, the body headings were not
+    matched at all. Keeping the contents rows then looks like a successful
+    split but is not one: each row becomes a heading-sized section and the last
+    one swallows the rest of the document, while parse_quality still says 'ok'.
+    Costco's 10-K did exactly that. Returning nothing instead lets
+    split_sections fall back to chunks and mark the filing honestly.
     """
-    real = [c for c in candidates if not _is_contents_row(c[2])]
-    return real if real else candidates
+    return [c for c in candidates if not _is_contents_row(c[2])]
 
 
 def _keep_longest_span(
@@ -263,6 +273,28 @@ def _keep_longest_span(
 
     kept = [(pos, code, title) for code, (_, pos, title) in best.items()]
     return sorted(kept, key=lambda c: c[0])
+
+
+# A split can yield plenty of sections and still be wrong. If the heading
+# regexes match only a contents table, every entry is heading-sized except the
+# last, which runs to the end of the document. These thresholds sit well clear
+# of healthy filings: the most concentrated real 10-Q in our corpus puts 76% of
+# its words in one section with 3 short items, while Costco's broken 10-K put
+# 99% in one section with 21 stubs.
+_DEGENERATE_TOP_SHARE = 0.90
+_HEADING_SIZED_WORDS = 25
+
+
+def _is_degenerate_split(sections: list[Section]) -> bool:
+    """True if one section holds almost every word and the rest are stubs."""
+    if len(sections) < 4:
+        return False
+    counts = [s.word_count for s in sections]
+    total = sum(counts)
+    if total == 0:
+        return True
+    stubs = sum(1 for c in counts if c < _HEADING_SIZED_WORDS)
+    return max(counts) / total >= _DEGENERATE_TOP_SHARE and stubs > len(sections) / 2
 
 
 def _make_section(accession: str, form: str, code: str, title: str, body: str) -> Section:
@@ -309,6 +341,10 @@ def split_sections(text: str, form: str, accession: str) -> tuple[list[Section],
         return _fallback_chunks(text, form, accession), "fallback"
 
     if not sections:
+        return _fallback_chunks(text, form, accession), "fallback"
+
+    # Enough sections to pass the count check, but the split still failed.
+    if family in ("10-K", "10-Q") and _is_degenerate_split(sections):
         return _fallback_chunks(text, form, accession), "fallback"
 
     return sections, "ok"
