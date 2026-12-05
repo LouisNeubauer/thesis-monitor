@@ -6,6 +6,7 @@ import re
 from pydantic import BaseModel
 
 from thesis_monitor import config, llm, prompts
+from thesis_monitor.retrieval import count_term, keyword_hits  # one counter for router and baseline
 from thesis_monitor.schemas import FilingRecord, Pillar, Route, Section
 
 BACKSTOP_HITS = 3  # spec open decision 6; tune on the dev thesis only
@@ -27,18 +28,9 @@ class Routes(BaseModel):
     routes: list[RouteOut]
 
 
-def keyword_hits(section: Section, keywords: list[str]) -> int:
-    """Case-insensitive whole-word/phrase matches of all keywords in the section text.
-    Lookarounds instead of \\b so keywords like "U.S." or "10%" still match."""
-    # ponytail: spec 6.3 puts keyword_hits in retrieval.py (Workstream A); switch the
-    # import to retrieval.keyword_hits when it lands so router and baseline count alike.
-    return count_keywords(section.text, keywords)
-
-
 def count_keywords(text: str, keywords: list[str]) -> int:
     """keyword_hits on plain text (assess counts per paragraph)."""
-    return sum(len(re.findall(rf"(?<!\w){re.escape(k.strip())}(?!\w)", text, re.IGNORECASE))
-               for k in keywords if k.strip())
+    return sum(count_term(k, text) for k in keywords)
 
 
 def _hits(sections: list[Section], pillars: list[Pillar]) -> dict[tuple[str, str], int]:

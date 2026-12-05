@@ -13,7 +13,8 @@ from contextlib import closing  # noqa: E402
 
 from thesis_monitor.schemas import Assessment, FilingRecord, Section, VerifiedQuote  # noqa: E402
 
-sys.modules["thesis_monitor.retrieval"] = types.SimpleNamespace(
+import thesis_monitor.retrieval as _R  # noqa: E402  real module; fake only the DB readers
+vars(_R).update(
     get_section=lambda conn, sid, as_of: Section(section_id=sid, accession="a", form="10-Q", filing_date="d",
                                                   code="c", title="Part I Item 2 MD&A", text="", word_count=0))
 

@@ -12,7 +12,8 @@ os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "smoke.db")  # before i
 
 import anthropic
 
-sys.modules["thesis_monitor.retrieval"] = types.SimpleNamespace(
+import thesis_monitor.retrieval as _R  # noqa: E402  real module; fake only the DB readers
+vars(_R).update(
     filings_for=lambda *a: [],
     search_sections=lambda *a: [{"section_id": "a1:10Q-P1-I2", "form": "10-Q", "filing_date": "2023-05-25",
                                  "title": "MD&A", "snippet": "Our renewal rate was 92.7% in the U.S. and Canada."}],

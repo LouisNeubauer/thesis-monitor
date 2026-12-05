@@ -21,10 +21,12 @@ FILINGS = [FilingRecord(accession=a, cik="1", form=fm, filing_date=d, primary_do
 SECS = {f.accession: [Section(section_id=f"{f.accession}:MDA", accession=f.accession, form=f.form,
                               filing_date=f.filing_date, code="MDA", title="MD&A", text="t", word_count=1)]
         for f in FILINGS}
-sys.modules["thesis_monitor.retrieval"] = types.SimpleNamespace(
+import thesis_monitor.retrieval as _R  # noqa: E402  real module; fake only the DB readers
+vars(_R).update(
     filings_for=lambda conn, cik, as_of, start=None: [f for f in FILINGS if f.filing_date <= as_of
                                                       and (start is None or f.filing_date >= start)],
     sections_for_filing=lambda conn, acc: SECS[acc],
+    parse_quality_for=lambda conn, acc: "fallback" if acc == "acc-b" else "ok",
     get_section=lambda conn, sid, as_of: SECS[sid.split(":")[0]][0])
 sys.modules["thesis_monitor.verify"] = types.SimpleNamespace(verify_assessment=lambda conn, a: [
     VerifiedQuote(section_id=q.section_id, text=q.text, match_type="exact", char_offset=0, paragraph_no=1)

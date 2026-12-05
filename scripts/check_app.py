@@ -26,9 +26,11 @@ SEC = Section(section_id="acc1:MDA", accession="acc1", form="10-Q", filing_date=
               title="Part I Item 2 MD&A", text="Our renewal rate was 89.1%.", word_count=5)
 sys.modules["thesis_monitor.filings"] = types.SimpleNamespace(
     resolve_cik=lambda t: ("0000909832", "Costco Wholesale Corporation"))
-sys.modules["thesis_monitor.retrieval"] = types.SimpleNamespace(
+import thesis_monitor.retrieval as _R  # noqa: E402  real module; fake only the DB readers
+vars(_R).update(
     filings_for=lambda conn, cik, as_of, start=None: [f for f in FILINGS if f.filing_date <= as_of],
-    sections_for_filing=lambda conn, acc: [SEC], get_section=lambda conn, sid, as_of: SEC)
+    sections_for_filing=lambda conn, acc: [SEC], get_section=lambda conn, sid, as_of: SEC,
+    parse_quality_for=lambda conn, acc: "ok")
 sys.modules["thesis_monitor.verify"] = types.SimpleNamespace(verify_assessment=lambda conn, a: [
     VerifiedQuote(section_id=q.section_id, text=q.text, match_type="exact", char_offset=0, paragraph_no=2)
     for q in a.quotes])
