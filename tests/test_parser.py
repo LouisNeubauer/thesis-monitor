@@ -258,3 +258,82 @@ def test_exhibit_991_is_chunked():
     assert len(sections) >= 1
     assert all(s.code.startswith("8K-EX991-") for s in sections)
     assert all(s.word_count > 0 for s in sections)
+
+
+# --- Costco regression: headings that use a dash instead of a period -------
+#
+# Costco writes "Item 7-Management's Discussion", not "Item 7. Management's
+# Discussion". The heading regex used to require a period, so no body heading
+# matched and only the contents table did. That produced 22 heading-sized
+# sections plus one holding 99% of the document, and parse_quality still said
+# 'ok', so nothing downstream knew the split had failed.
+
+
+def test_dash_separated_item_headings_are_found():
+    """Costco's layout: "Item 7-Management's Discussion"."""
+    text = "Item 1-Business\n\naaa\n\nItem 1A-Risk Factors\n\nbbb\n\nItem 7-MD&A\n\nccc"
+    sections, quality = split_sections(text, "10-K", "acc")
+    assert quality == "ok"
+    assert {s.code for s in sections} == {"10K-I1", "10K-I1A", "10K-I7"}
+
+
+def test_colon_separated_item_headings_are_found():
+    text = "Item 1: Business\n\naaa\n\nItem 2: Properties\n\nbbb\n\nItem 3: Legal\n\nccc"
+    sections, quality = split_sections(text, "10-K", "acc")
+    assert quality == "ok"
+    assert {s.code for s in sections} == {"10K-I1", "10K-I2", "10K-I3"}
+
+
+def test_a_bare_item_number_is_not_treated_as_a_heading():
+    """"Item 7" with no separator is a cross-reference, not a heading."""
+    text = "Item 1. A\n\naaa\n\nItem 7\n\nbbb\n\nItem 2. B\n\nccc\n\nItem 3. C\n\nddd"
+    sections, quality = split_sections(text, "10-K", "acc")
+    assert quality == "ok"
+    assert "10K-I7" not in {s.code for s in sections}
+
+
+def test_a_contents_table_alone_is_not_a_successful_split():
+    """If only the contents table matches, fall back instead of claiming 'ok'.
+
+    Every match here is a flattened contents row ending in a page number. The
+    old code kept them, which let the last row swallow the whole document.
+    """
+    body = "real body text that no heading matched. " * 400
+    text = (
+        "Table of Contents\n"
+        "Item 1. | Business | 3\n"
+        "Item 1A. | Risk Factors | 8\n"
+        "Item 7. | Management's Discussion and Analysis | 20\n"
+        "Item 8. | Financial Statements | 30\n\n" + body
+    )
+    sections, quality = split_sections(text, "10-K", "acc")
+    assert quality == "fallback"
+    assert all(s.title.startswith("chunk_") for s in sections)
+
+
+def test_one_section_holding_almost_everything_is_a_fallback():
+    """Backstop for layouts we have not seen.
+
+    Enough sections to pass the count check, but all but one are stubs, so the
+    split cannot be right.
+    """
+    text = "Item 1. A\n\nItem 2. B\n\nItem 3. C\n\nItem 4. D\n\n" + "word " * 5000
+    sections, quality = split_sections(text, "10-K", "acc")
+    assert quality == "fallback"
+
+
+def test_a_healthy_split_is_not_flagged_as_degenerate():
+    """A real 10-Q concentrates words without being broken.
+
+    The most concentrated real filing in our corpus puts 76% of its words in
+    one section; the backstop must leave that alone.
+    """
+    text = (
+        "PART I\n\nItem 1. Financial Statements\n\n" + "word " * 760
+        + "\n\nItem 2. MD&A\n\n" + "word " * 140
+        + "\n\nItem 3. Market Risk\n\n" + "word " * 60
+        + "\n\nItem 4. Controls\n\n" + "word " * 40
+    )
+    sections, quality = split_sections(text, "10-Q", "acc")
+    assert quality == "ok"
+    assert len(sections) == 4
