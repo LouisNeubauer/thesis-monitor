@@ -20,6 +20,9 @@ node_modules/
 data/private/
 data/cache/
 data/*.db
+data/*.db-journal
+data/*.db-wal
+data/*.db-shm
 reports/*/per_item.csv
 
 # OS / editor

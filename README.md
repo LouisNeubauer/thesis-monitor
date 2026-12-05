@@ -52,6 +52,28 @@ Public, free sources we expect to start from:
 
 Still to check: earnings call transcripts (availability of a free source), news.
 
+## Deviations from the spec
+
+### Section ranking in `retrieval.search_sections`
+
+`docs/spec.md` section 6.3 asks for sections to be ranked "by query-term counts
+(title hits x2)". The code ranks by `(coverage, density, filing_date)` instead:
+
+- **coverage** - how many *distinct* query terms the section mentions, so a
+  section using all of "share", "repurchase" and "program" outranks one that
+  repeats a single term;
+- **density** - weighted hits (`body + 2 x title`) divided by the square root of
+  the section's word count, so a long section cannot win on length alone;
+- **filing_date** - most recent first, as a tie-break.
+
+Why: raw counts favour whichever section is longest. Measured on the Apple
+10-K/10-Q set, ranking by raw counts put the 10,987-word "Item 8 Financial
+Statements" first for the query "share repurchase program", and left the ~280-word
+section that actually answers it (Part II Item 2) out of the top three entirely.
+Coverage and density put the repurchase sections first.
+
+Title hits still count double, as the spec intends. Only the ordering changed.
+
 ## Status
 
 Repo just created. Nothing is built yet. Next steps are not fixed — see
