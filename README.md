@@ -74,6 +74,28 @@ Coverage and density put the repurchase sections first.
 
 Title hits still count double, as the spec intends. Only the ordering changed.
 
+### Fallback trigger in `parser.split_sections`
+
+`docs/spec.md` section 5 falls back to fixed-size chunks when a 10-K or 10-Q
+yields "fewer than 3 sections". Two more conditions now trigger it:
+
+- **contents table only** - if every heading match is a flattened contents row
+  (`Item 1. | Business | 3`), no body heading was found, so the split is
+  discarded rather than kept;
+- **degenerate split** - if one section holds 90% or more of the words and over
+  half the sections are under 25 words.
+
+Why: Costco writes its body headings as `Item 7-Management's Discussion`, with a
+dash instead of a period. The heading regex (now widened to accept `.`, `-` and
+`:`) missed them, so only the contents table matched. That yielded 22 sections -
+enough to pass the "fewer than 3" check - of which 21 held 6 to 19 words and one
+held 31,637, and `parse_quality` still reported `ok`. The router saw a 16-word
+MD&A. Since `monitor.py` escalates a pillar whose evidence came from a fallback
+parse, a wrong split reported as `ok` is worse than an honest fallback.
+
+The thresholds clear real filings comfortably: the most concentrated genuine
+10-Q in our corpus holds 76% of its words in one section with 3 short items.
+
 ## Status
 
 Repo just created. Nothing is built yet. Next steps are not fixed — see
