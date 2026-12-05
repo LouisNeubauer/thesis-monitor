@@ -1,86 +1,111 @@
 # Thesis Monitor
 
-An agent that keeps re-checking an investment thesis after the stock is bought.
+An agent that tracks whether an investment thesis still holds after the stock is bought.
 
-## The problem
+An analyst pastes a thesis. The agent splits it into 3 to 5 testable beliefs, called pillars, and the analyst approves or edits them. Then, for each new SEC filing, the agent decides which pillars the filing touches, reads the relevant sections, and rates each pillar INTACT, WEAKENING or BROKEN. Every rating cites exact quotes from the filing, and the analyst is alerted only when a status changes or a rating needs a human look.
 
-When a fund buys a stock, the analyst writes down why: the **thesis**. It usually
-rests on 3–5 specific beliefs ("pillars"). After the purchase, the analyst moves on
-to the next idea. News and filings keep coming, but nobody checks them against the
-original reasons, so a thesis can quietly break for months before anyone notices.
+Course project, MIT 15.071 The AI Edge, Fall 2026. Built on public data only (SEC EDGAR).
 
-Investors call this **thesis drift**.
+## Why
 
-## What the agent does
+A fund analyst covering 30 or more names can't re-read every filing against the original reasons for owning each stock. Theses drift: a pillar can break in a 10-Q and go unnoticed for months. Keyword alerts don't fix this, because they fire on every mention and leave the analyst to sort the noise. The monitor runs alongside the quarterly thesis review and points at the one sentence that matters.
 
-1. Takes a written thesis and splits it into its pillars.
-2. Watches new public information for each covered company.
-3. Re-rates every pillar as **intact / weakening / broken**.
-4. Backs each rating with quotes from the source document, so the analyst can check
-   the reasoning instead of trusting a score.
+## How it works
 
-Everything is built on **publicly available data only** — no paid terminals, no
-non-public information.
+```text
+EDGAR -> edgar_client / filings -> parser (sections) -> SQLite
+thesis -> decompose (strong LLM) -> analyst approval -> SQLite
+monitor, per filing in date order (as_of = filing date):
+    route (fast LLM) -> assess (strong LLM, tool loop, max 4 tool calls)
+    -> verify quotes (code) -> state: status, alert, escalation (code)
+Streamlit app and eval harness read SQLite.
+```
 
-## Who it is for
+- Models read and judge: decompose, route and assess. Code fetches, parses, verifies quotes, tracks state and decides alerts.
+- Every filing read goes through `retrieval.py` with an `as_of` date. The assessor's tools get `cik` and `as_of` from code, so the model can't open a filing from after the one it is assessing. Two filings on the same day are ordered by accession number.
+- A status only moves on a quote that was found word for word (or after whitespace and punctuation normalization) in the filing being assessed. Unverified quotes trigger a review instead.
+- BROKEN never flips straight back to INTACT unless the assessor is highly confident; otherwise it steps down to WEAKENING.
+- Ratings go to a review queue when the verdict is BROKEN, a status changes on low confidence, a pillar is UNCERTAIN twice in a row, a quote fails verification, or a 10-K/10-Q had to be parsed in chunks.
+- Each `run_timeline` call stops after $2 of API spend (`--budget` raises it). All state lives in one SQLite file, and every row carries a `run_id`, so interrupted runs resume where they stopped.
 
-A fund analyst covering 30+ stocks who cannot manually re-read every filing for
-every name. The monitor runs alongside (not instead of) the quarterly thesis review.
+## Setup
 
-## Demo moment
+Requires Python 3.13.
 
-A pillar turns red right after a 10-Q is filed, with the sentence from the filing
-that caused it.
+```bash
+git clone <repo> && cd thesis-monitor
+python3.13 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env    # set ANTHROPIC_API_KEY and SEC_USER_AGENT
+```
 
-## How we plan to evaluate it
+The SEC asks for a User-Agent with a name and contact email, for example `SEC_USER_AGENT="ThesisMonitor MIT-Sloan you@example.edu"`. The client stays under 5 requests per second and caches every download under `data/cache/`.
 
-Take ~6 past theses whose outcome is already known, hide the outcome from the agent,
-and compare its pillar ratings against labels the team assigns by hand.
+Models default to `claude-opus-5-5` for decompose and assess and `claude-haiku-5-5` for routing. Override them with `MODEL_STRONG` and `MODEL_FAST` in `.env`.
 
-Known risks with this evaluation:
-- Hand-labeling takes real time.
-- The model may already know what happened (hindsight leakage), so the test has to
-  control for that — e.g. by restricting the agent to documents available as of a
-  given date.
+## Usage
 
-## Candidate data sources (to be decided)
+```bash
+# 1. Download and parse filings for a ticker and window
+python scripts/ingest.py --ticker COST --start 2023-03-15 --end 2024-03-15
 
-Public, free sources we expect to start from:
-- SEC EDGAR filings — 10-K, 10-Q, 8-K
-- SEC Form 4 — insider transactions
-- Company press releases / investor relations pages
+# 2. Propose pillars for every thesis in data/private/eval/theses.jsonl
+python -m scripts.decompose_all
 
-Still to check: earnings call transcripts (availability of a free source), news.
+# 3. Approve pillars and run the monitor in the app
+streamlit run app/streamlit_app.py
+
+# or replay a position from the command line
+python -m thesis_monitor.monitor --thesis cost_2023-03-15 --until 2024-03-15
+```
+
+The app has four pages: add a position, approve pillars, positions (status cards and timeline), and alerts (with agree/disagree feedback). `docs/examples/demo_thesis.md` is a Costco thesis we wrote for testing.
+
+## Tests
+
+```bash
+pytest                                  # data layer: parser, retrieval, verify, point-in-time
+python -m scripts.check_monitor         # agent layer, offline; also check_decompose, check_route,
+                                        # check_tools, check_assess, check_state, check_app
+python -m scripts.smoke_monitor         # one real end-to-end run on Haiku (costs cents)
+```
+
+The `check_*` scripts make no API calls. The `smoke_*` scripts make real calls and default to Haiku.
+
+## Evaluation
+
+```bash
+python -m eval.run_eval --split test --run-name v1    # in progress
+```
+
+The eval runs the agent and a keyword-alert baseline over 6 theses (1 dev, 5 test), each over the 12 months of filings after its date. Two people label every thesis independently and then reconcile (kappa between labelers: pending). The corpus is 335 filings and 1,678 sections. Results go to `reports/<run>/results.md`.
+
+| Metric (test split) | Agent | Keyword baseline |
+|---|---|---|
+| Agreement with labels | pending | pending |
+| Recall on BROKEN (strict / lenient) | pending | pending |
+| Quotes verified word for word | pending | n/a |
+| False alerts per position-quarter | pending | pending |
+| Alerts per position-quarter | pending | pending |
+
+Metrics are also reported per position. One company (NWSA) files a buyback notice almost every trading day, which accounts for 245 of its 260 filings, so pooled averages would mostly measure NWSA.
+
+The source theses are third-party write-ups and are not in the repo (`data/private/` is gitignored). To reproduce, add your own theses in the format of `docs/examples/` and `eval/label_template.csv`.
 
 ## Deviations from the spec
 
-### Section ranking in `retrieval.search_sections`
+- Structured output. `claude-opus-5-5` rejects forced `tool_choice` and the `temperature` parameter. Decompose and route use structured outputs (`messages.parse` with a pydantic model). The assessor's tool loop runs with `tool_choice` auto, and code enforces the 4-call budget and the final submit.
+- Plural keywords. Keyword matching is whole-token, so "repurchase" doesn't match "repurchases". The decompose prompt asks for both forms.
+- Section ranking in `retrieval.search_sections`. The spec ranks by query-term counts with title hits counted twice. The code keeps the double title weight but sorts by coverage (how many distinct query terms appear), then density (weighted hits divided by the square root of the section's length), then filing date. On Apple's 10-K/10-Q set, raw counts ranked the 10,987-word financial statements first for "share repurchase program" and left the ~280-word repurchase section out of the top three. Coverage and density put the repurchase sections first.
 
-`docs/spec.md` section 6.3 asks for sections to be ranked "by query-term counts
-(title hits x2)". The code ranks by `(coverage, density, filing_date)` instead:
+## Limitations
 
-- **coverage** - how many *distinct* query terms the section mentions, so a
-  section using all of "share", "repurchase" and "program" outranks one that
-  repeats a single term;
-- **density** - weighted hits (`body + 2 x title`) divided by the square root of
-  the section's word count, so a long section cannot win on length alone;
-- **filing_date** - most recent first, as a tie-break.
+- Small evaluation set (5 test theses), labeled by the two builders.
+- The model and the labelers may know how these stocks did after the thesis dates. Point-in-time retrieval and the quote gate reduce this but can't rule it out.
+- Sections are split with heading patterns. Unusual filings fall back to fixed-size chunks.
+- Filings only: no transcripts, news or prices. Pillars about valuation or sentiment are listed as untestable.
+- Not investment advice. The analyst makes every decision.
 
-Why: raw counts favour whichever section is longest. Measured on the Apple
-10-K/10-Q set, ranking by raw counts put the 10,987-word "Item 8 Financial
-Statements" first for the query "share repurchase program", and left the ~280-word
-section that actually answers it (Part II Item 2) out of the top three entirely.
-Coverage and density put the repurchase sections first.
+## Contributing
 
-Title hits still count double, as the spec intends. Only the ordering changed.
-
-## Status
-
-Repo just created. Nothing is built yet. Next steps are not fixed — see
-[docs/open-questions.md](docs/open-questions.md).
-
-## Working on this together
-
-This is a shared repo. Suggested workflow:
-- Branch per piece of work, open a pull request, no direct pushes to `main`.
-- Keep raw downloaded filings out of git (see `.gitignore`).
+Work on a branch and open a pull request; nobody pushes to `main`. Never commit `.env`, `data/` or `*.db` files. `CLAUDE.md` has the team's working rules and `docs/spec.md` the full design.
