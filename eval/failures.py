@@ -80,9 +80,13 @@ def detect_parse_failures(conn, run_id: str) -> list[dict]:
     sections, so its citations cannot say "Part II Item 2" and the router had
     nothing meaningful to choose between.
     """
+    # Only filings this run actually touched, not every bad parse in the database.
     rows = conn.execute(
         "SELECT accession, form, filing_date, parse_quality FROM filings "
-        "WHERE parse_quality IN ('fallback', 'failed')"
+        "WHERE parse_quality IN ('fallback', 'failed') AND accession IN ("
+        "  SELECT accession FROM assessments WHERE run_id = ?"
+        "  UNION SELECT accession FROM failures WHERE run_id = ? AND accession IS NOT NULL)",
+        (run_id, run_id),
     ).fetchall()
     return [
         {
@@ -133,7 +137,8 @@ def detect_stale_evidence(conn, run_id: str) -> list[dict]:
     out = []
     for row in rows:
         normalized = " ".join(row["text"].split()).lower()
-        for earlier_accession, earlier_as_of in seen[row["pillar_uid"]]:
+        # Look up by pillar and quote text: only a repeat of the same sentence is stale.
+        for earlier_accession, earlier_as_of in seen[f"{row['pillar_uid']}|{normalized}"]:
             if earlier_accession == row["accession"]:
                 continue
             out.append({
@@ -146,7 +151,6 @@ def detect_stale_evidence(conn, run_id: str) -> list[dict]:
                 ),
             })
             break
-        seen[row["pillar_uid"]].append((row["accession"], row["as_of"]))
         # Index by text so a repeat is found on the next filing.
         seen.setdefault(f"{row['pillar_uid']}|{normalized}", []).append(
             (row["accession"], row["as_of"])

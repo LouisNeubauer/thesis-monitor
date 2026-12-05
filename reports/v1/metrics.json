@@ -1,0 +1,191 @@
+{
+  "agent": {
+    "abstention_rate": 0.025,
+    "agreement": {
+      "agreement": 0.725,
+      "kappa": 0.5813510941960037,
+      "n": 80
+    },
+    "alert_volume": {
+      "alerts": 27,
+      "per_position_quarter": 1.35
+    },
+    "cost_and_latency": {
+      "by_step": {
+        "assess": {
+          "calls": 307,
+          "failures": 0,
+          "input_tokens": 4020325,
+          "latency_ms": 2287750,
+          "output_tokens": 251929
+        },
+        "route": {
+          "calls": 318,
+          "failures": 0,
+          "input_tokens": 1061432,
+          "latency_ms": 1198589,
+          "output_tokens": 215917
+        }
+      },
+      "totals": {
+        "calls": 625,
+        "failures": 0,
+        "filings": 70,
+        "input_tokens": 5081757,
+        "latency_ms": 3486339,
+        "output_tokens": 467846,
+        "seconds_per_filing": 49.80484285714286,
+        "tokens_per_filing": 79280.04285714286
+      }
+    },
+    "cost_usd": 21.3339817,
+    "false_alerts": {
+      "false_alerts": 19,
+      "false_per_position_quarter": 0.95,
+      "position_quarters": 20,
+      "true_alerts": 8
+    },
+    "quote_verification": {
+      "exact": 432,
+      "none": 0,
+      "normalized": 0,
+      "total_quotes": 432,
+      "verified_rate": 1.0
+    },
+    "recall_on_broken": {
+      "lenient": 1.0,
+      "n_broken": 15,
+      "strict": 1.0
+    },
+    "routing_recall": {
+      "n": 78,
+      "recall": 1.0
+    },
+    "status_agreement": {
+      "agreement": 0.75,
+      "kappa": 0.6133397776703722,
+      "n": 80
+    }
+  },
+  "always_intact": {
+    "status_agreement": {
+      "agreement": 0.4875,
+      "kappa": 0.0,
+      "n": 80
+    }
+  },
+  "baseline": {
+    "agreement": {
+      "agreement": 0.2875,
+      "kappa": 0.013200605929452486,
+      "n": 80
+    },
+    "alert_volume": {
+      "alerts": 30,
+      "per_position_quarter": 1.5
+    },
+    "false_alerts": {
+      "false_alerts": 25,
+      "false_per_position_quarter": 1.25,
+      "position_quarters": 20,
+      "true_alerts": 5
+    },
+    "recall_on_broken": {
+      "lenient": 0.8666666666666667,
+      "n_broken": 15,
+      "strict": 0.5333333333333333
+    },
+    "status_agreement": {
+      "agreement": 0.2875,
+      "kappa": 0.008480104370515265,
+      "n": 80
+    }
+  },
+  "failures": {
+    "false_alert": 19,
+    "hindsight_leakage": 21,
+    "missed_break": 0,
+    "over_abstention": 2,
+    "parse_failure": 0,
+    "routing_miss": 0,
+    "schema_error": 0,
+    "stale_evidence": 25,
+    "unverified_quote": 0,
+    "wrong_criterion": 0
+  },
+  "label_counts": {
+    "agent": {
+      "BROKEN": 24,
+      "INTACT": 36,
+      "NO_NEW_EVIDENCE": 0,
+      "UNCERTAIN": 2,
+      "WEAKENING": 18
+    },
+    "baseline": {
+      "BROKEN": 49,
+      "INTACT": 20,
+      "NO_NEW_EVIDENCE": 0,
+      "UNCERTAIN": 0,
+      "WEAKENING": 11
+    },
+    "human": {
+      "BROKEN": 15,
+      "INTACT": 39,
+      "NO_NEW_EVIDENCE": 2,
+      "UNCERTAIN": 0,
+      "WEAKENING": 24
+    }
+  },
+  "labels": "AI jury (labels_final.csv), no human check",
+  "models": [
+    "claude-haiku-5-5",
+    "claude-opus-5-5"
+  ],
+  "naive_tracker": {
+    "alerts": 317,
+    "per_position_quarter": 15.85
+  },
+  "pillar_acceptance": {
+    "approved": 20,
+    "approved_rate": 1.0,
+    "edited": 0,
+    "n": 20,
+    "rejected": 0
+  },
+  "progress": {
+    "etsy_2024": {
+      "filings_done": 11,
+      "filings_in_window": 11,
+      "scored": true
+    },
+    "ftre_2023": {
+      "filings_done": 20,
+      "filings_in_window": 20,
+      "scored": true
+    },
+    "gddy_2023": {
+      "filings_done": 15,
+      "filings_in_window": 15,
+      "scored": true
+    },
+    "nwsa_2023": {
+      "filings_done": 260,
+      "filings_in_window": 260,
+      "scored": true
+    },
+    "penn_2024": {
+      "filings_done": 12,
+      "filings_in_window": 12,
+      "scored": true
+    }
+  },
+  "run_id": "eval-v1",
+  "scored_theses": [
+    "etsy_2024",
+    "ftre_2023",
+    "gddy_2023",
+    "nwsa_2023",
+    "penn_2024"
+  ],
+  "split": "test"
+}
