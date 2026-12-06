@@ -191,7 +191,7 @@ def main() -> None:
     ap.add_argument("--thesis", required=True)
     ap.add_argument("--until", required=True, help="ISO date, e.g. 2024-06-15")
     ap.add_argument("--run-id", default="app", help="reuse to resume; eval runs pass their own")
-    ap.add_argument("--budget", type=float, default=BUDGET_USD, help="USD cap for this run_id")
+    ap.add_argument("--budget", type=float, default=BUDGET_USD, help="USD cap for this call, checked between filings")
     args = ap.parse_args()
     with closing(db.connect()) as conn:
         db.init_db(conn)

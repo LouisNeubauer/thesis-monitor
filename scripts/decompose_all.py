@@ -16,6 +16,9 @@ def main(theses_path: str = "data/private/eval/theses.jsonl") -> None:
     # Workstream A module; imported here so this file loads before filings.py exists.
     from thesis_monitor.filings import resolve_cik
 
+    if not Path(theses_path).exists():
+        raise SystemExit(f"{theses_path} not found. The eval theses are private and not in the repo. "
+                         "To try the agent on public files, run: python -m scripts.run_demo")
     run_id = db.new_run_id("decompose")
     with closing(db.connect()) as conn:
         db.init_db(conn)
