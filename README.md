@@ -4,7 +4,7 @@ Thesis surveillance for fundamental analysts: an agent that tracks whether an in
 
 Keystone started under the working name Thesis Monitor, and the code still uses it: the repo is `thesis-monitor` and the Python package is `thesis_monitor`.
 
-An analyst pastes a thesis. The agent splits it into 3 to 5 testable beliefs, called pillars, and the analyst approves or edits them. Then, for each new SEC filing, the agent decides which pillars the filing touches, reads the relevant sections, and rates each pillar INTACT, WEAKENING or BROKEN. Every rating cites exact quotes from the filing, and the analyst is alerted only when a status changes or a rating needs a human look.
+An analyst pastes a thesis. The agent splits it into 3 to 5 beliefs that a filing can check, called pillars, and the analyst approves or edits them. Then, for each new SEC filing, the agent decides which pillars the filing touches, reads the relevant sections, and rates each pillar INTACT, WEAKENING or BROKEN. Every rating cites exact quotes from the filing, and the analyst is alerted only when a status changes or a rating needs a human look.
 
 Course project, MIT 15.071 The AI Edge, Fall 2026. Built on public data only (SEC EDGAR).
 
@@ -20,7 +20,7 @@ A fund analyst covering 30 or more names can't re-read every filing against the 
 
 ### The tasks
 
-1. Decompose. Turn the analyst's thesis into 3 to 5 pillars, each with a confirms-if and a breaks-if test that a filing could meet (Opus). Claims that filings can't test, such as valuation, are listed separately as untestable.
+1. Decompose. Turn the analyst's thesis into 3 to 5 pillars, each with a written note of what would prove it right and what would prove it wrong, both things a filing could show (Opus; the code calls these `confirms_if` and `breaks_if`). Claims that filings can't test, such as valuation, are listed separately as untestable.
 2. Approve. The analyst edits, approves or rejects each pillar. Nothing is monitored before this.
 3. Fetch and split. Download each new filing from EDGAR and split it into sections (code).
 4. Route. Decide which pillars the filing touches and which sections to read (Haiku).
@@ -71,7 +71,7 @@ Alternatives we considered are in `docs/spec.md`, section 4.1.
 The prompts are in `thesis_monitor/prompts.py`. The choices that matter most:
 
 - The assessor gets the filing date and is told to ignore anything it knows about later events, and to answer UNCERTAIN if it finds itself relying on outside knowledge.
-- Each verdict is defined against the pillar's own written tests: INTACT means the filing meets confirms-if, BROKEN means it meets breaks-if.
+- Each verdict is defined against the pillar's own written tests: INTACT means the filing shows what would prove the pillar right, BROKEN means it shows what would prove it wrong.
 - Every verdict except NO_NEW_EVIDENCE needs 1 to 3 quotes copied character for character, and confidence is high only when a quote states the fact directly.
 - The decompose prompt sticks to the author's own reasoning, invents no thresholds, and moves valuation, price targets and sentiment into untestable claims.
 - The router prompt says missing a relevant pillar is worse than including an extra one. As a backstop, code adds back any pillar whose keywords appear at least 3 times in a section the router left out.
@@ -117,7 +117,7 @@ The full diagnosis is in `reports/v1/results.md`. In short:
 - It sometimes reads direction instead of distance: a forecast that improves but still falls short of the pillar's target gets INTACT.
 - It re-rates repeated evidence, such as a 10-Q restating the earnings release, which costs a second call and can move a status twice.
 
-What we would change first: make BROKEN require the comparison the breaks-if test asks for (a growth rate or margin, not a bare table row); tell the assessor that falling short of the target is WEAKENING; skip sections that repeat evidence already assessed; label at least one thesis by hand to measure the jury; and try Sonnet for assessment, since Opus is 99% of the cost.
+What we would change first: make BROKEN require the comparison that the pillar's "what would prove it wrong" note asks for (a growth rate or margin, not a bare table row); tell the assessor that falling short of the target is WEAKENING; skip sections that repeat evidence already assessed; label at least one thesis by hand to measure the jury; and try Sonnet for assessment, since Opus is 99% of the cost.
 
 ## Impact, deployment and adoption
 
