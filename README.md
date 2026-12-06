@@ -10,21 +10,6 @@ Course project, MIT 15.071 The AI Edge, Fall 2026. Built on public data only (SE
 
 On 5 real theses replayed over 12 months, the agent agreed with our labels on 72% of pillar-quarters (58 of 80; a pillar-quarter is one pillar over one 3-month window), against 29% for a keyword rule. It flagged all 15 breaks in the labels, but 9 of its 24 BROKEN calls and 19 of its 27 status changes were not in the labels, so it over-alerts. The labels come from an AI jury of three Claude Sonnet judges and no person checked them, so these numbers show agreement with that jury, not accuracy. Full report: `reports/v1/results.md`. Worked example: `reports/demo/demo.md`.
 
-## How this project answers the Project 2 brief
-
-| The brief asks for | Where it is |
-|---|---|
-| A meaningful business problem | The problem |
-| Knowledge, data, tools and external systems | What the agent does |
-| The problem broken into well-defined tasks | What the agent does, "The tasks" |
-| Architecture and workflow | How it works |
-| Choices about models, prompts, knowledge sources, tools and agent behavior | How it works, "Why it is built this way" and "Prompts" |
-| A functional prototype | Running it, and the worked Costco example in `reports/demo/demo.md` |
-| Rigorous evaluation with sample inputs and outputs, successes and failures | Evaluation, including "Examples" |
-| Value against the existing process | Impact, deployment and adoption |
-| Implementation, adoption and change management | Impact, deployment and adoption |
-| Limitations, risks, diagnosis and recommendations | Evaluation, "What went wrong and what we would change"; Risks; Limitations |
-
 ## The problem
 
 A fund analyst covering 30 or more names can't re-read every filing against the original reasons for owning each stock. Theses drift: a pillar can break in a 10-Q and go unnoticed for months. Keyword alerts don't fix this, because they fire on every mention and leave the analyst to sort the noise. The monitor runs alongside the quarterly thesis review and points at the one sentence that matters.
