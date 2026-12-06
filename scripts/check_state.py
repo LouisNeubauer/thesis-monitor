@@ -108,6 +108,11 @@ with closing(db.connect()) as conn:
     n_quotes = conn.execute("SELECT COUNT(*) FROM evidence_quotes").fetchone()[0]
     assert n_hist == 9 and n_quotes == 5 and not conn.in_transaction, (n_hist, n_quotes)
 
+    # The one exception to hysteresis: BROKEN -> INTACT at high confidence goes straight back
+    apply(A("BROKEN"))
+    _, r = apply(A("INTACT", "high"))
+    assert (r["old"], r["new"]) == ("BROKEN", "INTACT"), r
+
     # Review fixes: a verified quote from an OLDER filing cannot move the status or name the card
     _, r = apply(A("BROKEN"), vq=GOOD)  # GOOD's section is from accession "a", not this filing
     assert r["new"] == "INTACT" and json.loads(alert(r)["reason"]) == ["verdict BROKEN"], r  # raw BROKEN escalates

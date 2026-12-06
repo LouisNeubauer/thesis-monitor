@@ -6,6 +6,10 @@ An analyst pastes a thesis. The agent splits it into 3 to 5 testable beliefs, ca
 
 Course project, MIT 15.071 The AI Edge, Fall 2026. Built on public data only (SEC EDGAR).
 
+## Result in short
+
+On 5 real theses replayed over 12 months, the agent agreed with our labels on 72% of pillar-quarters (58 of 80; a pillar-quarter is one pillar over one 3-month window), against 29% for a keyword rule. It flagged all 15 breaks in the labels, but 9 of its 24 BROKEN calls and 19 of its 27 status changes were not in the labels, so it over-alerts. The labels come from an AI jury of three Claude Sonnet judges and no person checked them, so these numbers show agreement with that jury, not accuracy. Full report: `reports/v1/results.md`. Worked example: `reports/demo/demo.md`.
+
 ## Why
 
 A fund analyst covering 30 or more names can't re-read every filing against the original reasons for owning each stock. Theses drift: a pillar can break in a 10-Q and go unnoticed for months. Keyword alerts don't fix this, because they fire on every mention and leave the analyst to sort the noise. The monitor runs alongside the quarterly thesis review and points at the one sentence that matters.
@@ -26,14 +30,26 @@ Streamlit app and eval harness read SQLite.
 - A status only moves on a quote that was found word for word (or after whitespace and punctuation normalization) in the filing being assessed. Unverified quotes trigger a review instead.
 - BROKEN never flips straight back to INTACT unless the assessor is highly confident; otherwise it steps down to WEAKENING.
 - Ratings go to a review queue when the verdict is BROKEN, a status changes on low confidence, a pillar is UNCERTAIN twice in a row, a quote fails verification, or a 10-K/10-Q had to be parsed in chunks.
-- Each `run_timeline` call stops after $2 of API spend (`--budget` raises it). All state lives in one SQLite file, and every row carries a `run_id`, so interrupted runs resume where they stopped.
+- Each `run_timeline` call stops once it has spent $2 on the API (`--budget` raises it). The cap is checked between filings, so one filing can take a run slightly over. All state lives in one SQLite file, and every row carries a `run_id`, so interrupted runs resume where they stopped.
+
+### Why it is built this way
+
+| Choice | Why |
+|---|---|
+| Three model steps, not one agent | Each step has one job and one output we can check. Routing runs on every filing (318 in the eval). Assessing runs only where a filing touches a pillar (223 times). |
+| Opus to decompose and assess, Haiku to route | A wrong rating is the main risk, so judging gets the strongest model. Routing is high volume and easy: 318 calls cost $0.21 of the $21.33 run. |
+| At most 4 tool calls per assessment | Tools let the assessor search the company's filings, open a section or look up its own earlier rating. The cap bounds cost and time. In v1, 169 of 223 assessments used no tool and 4 reached the cap. |
+| Code checks quotes | A string match settles whether a quote is in the filing, and no status moves without one. It does not show that the quote supports the rating. |
+| The agent may answer NO_NEW_EVIDENCE or UNCERTAIN | Many filings say nothing new about a pillar (74 of 223 verdicts). A forced rating would create alerts from nothing. |
+
+Alternatives we considered are in `docs/spec.md`, section 4.1.
 
 ## Setup
 
 Requires Python 3.13.
 
 ```bash
-git clone <repo> && cd thesis-monitor
+git clone https://github.com/LouisNeubauer/thesis-monitor.git && cd thesis-monitor
 python3.13 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env    # set ANTHROPIC_API_KEY and SEC_USER_AGENT
@@ -45,38 +61,48 @@ Models default to `claude-opus-5-5` for decompose and assess and `claude-haiku-5
 
 ## Usage
 
+### Try it from a fresh clone (public files only)
+
 ```bash
-# 1. Download and parse filings for a ticker and window
-python scripts/ingest.py --ticker COST --start 2023-03-15 --end 2024-03-15
-
-# 2. Propose pillars for every thesis in data/private/eval/theses.jsonl
-python -m scripts.decompose_all
-
-# 2b. Label the test split with the AI jury, then write labels_final.csv
-python -m scripts.label_jury && python -m scripts.label_jury --merge --jury-only
-
-# 3. Approve pillars and run the monitor in the app
-streamlit run app/streamlit_app.py
-
-# or replay a position from the command line (after run_demo below has added it)
-python -m thesis_monitor.monitor --thesis demo_cost_2023 --until 2024-03-15
-
-# Run the public demo (Costco) end to end and write reports/demo/demo.md
+# Runs our Costco demo thesis end to end: downloads a year of filings, proposes
+# pillars, replays every filing and writes reports/demo/demo.md. About $4 on Opus.
 python -m scripts.run_demo --budget 5
+
+# Replay the same position again from the command line (resumes, so it costs nothing)
+python -m thesis_monitor.monitor --thesis demo_cost_2023 --until 2024-03-15 --run-id demo-cost
+
+# Add your own position, approve pillars and see alerts in the app
+streamlit run app/streamlit_app.py
 ```
+
+To spend cents instead of dollars, set `MODEL_STRONG=claude-haiku-5-5` in `.env` first. To spend nothing, read the committed `reports/demo/demo.md`. Rerunning `run_demo` overwrites that file.
+
+### How the evaluation was run (needs the private theses)
+
+These steps need `data/private/eval/`, which is not in the repo because the theses are third-party write-ups. They are listed to show how the numbers were produced.
+
+```bash
+python scripts/ingest.py --ticker GDDY --start 2023-10-17 --end 2024-10-17   # once per thesis
+python -m scripts.decompose_all        # propose pillars for every thesis in theses.jsonl
+# approve the pillars, then save them with baseline keywords as pillars_frozen.jsonl
+python -m scripts.label_jury && python -m scripts.label_jury --merge --jury-only   # AI-jury labels, about $4
+python -m eval.run_eval --split test --run-name v1 --budget 30   # about $21; overwrites reports/v1/
+```
+
+The file formats (`theses.jsonl`, `pillars_frozen.jsonl`, `labels_final.csv`) are in `docs/spec.md`, section 7, "Dataset format". With your own theses you get your own numbers; the results table below can only be reproduced with ours.
 
 The app has four pages: add a position, approve pillars, positions (status cards and timeline), and alerts (with agree/disagree feedback). `docs/examples/demo_thesis.md` is a Costco thesis we wrote for testing.
 
 ## Tests
 
 ```bash
-pytest                                  # data layer: parser, retrieval, verify, point-in-time
+pytest                                  # data layer and eval maths, offline
 python -m scripts.check_monitor         # agent layer, offline; also check_decompose, check_route,
                                         # check_tools, check_assess, check_state, check_app
-python -m scripts.smoke_monitor         # one real end-to-end run on Haiku (costs cents)
+python -m scripts.smoke_monitor         # real Haiku calls on two made-up filings (under a cent)
 ```
 
-`check_jury` and `check_run_eval` cover the labeling jury and the eval runner, also without API calls. The `check_*` scripts make no API calls. The `smoke_*` scripts make real calls and default to Haiku.
+Everything above runs from a fresh clone. `check_jury` and `check_run_eval` also make no API calls, but they need our private eval data in `data/private/` and the ingested filings, so they only run on our machines. The `smoke_*` scripts make real calls and default to Haiku.
 
 ## Evaluation
 
@@ -84,20 +110,23 @@ python -m scripts.smoke_monitor         # one real end-to-end run on Haiku (cost
 python -m eval.run_eval --split test --run-name v1 --budget 30
 ```
 
-The eval runs the agent and a keyword-alert baseline over the 5 test theses (BLMN is the dev thesis), each over the 12 months of filings after its date. Three Sonnet judges label every pillar-quarter of the test theses, and the majority vote is the label; no person labeled any row (see Deviations from the spec). The corpus is 335 filings and 1,678 sections. Run v1 on Opus cost $21.33. The full report, with per-thesis numbers, examples, the failure log and a diagnosis, is in `reports/v1/results.md`.
+The eval runs the agent and a keyword-alert baseline over the 5 test theses (BLMN is the dev thesis), each over the 12 months of filings after its date. Three Sonnet judges label every pillar-quarter of the test theses, and the majority vote is the label; no person labeled any row (see Deviations from the spec). The corpus is 335 filings and 1,678 sections across the six companies, of which 318 filings belong to the five test theses. Run v1 on Opus cost $21.33. The full report, with per-thesis numbers, examples, the failure log and a diagnosis, is in `reports/v1/results.md`.
 
 | Metric (test split, run v1) | Agent | Keyword baseline |
 |---|---|---|
-| Agreement with labels (kappa) | 72% (0.58) | 29% (0.01) |
+| Agreement with AI-jury labels (kappa) | 72%, 58 of 80 (0.58) | 29%, 23 of 80 (0.01) |
 | Agreement on running status (kappa) | 75% (0.61) | 29% (0.01) |
 | Recall on BROKEN (strict / lenient) | 100% / 100% | 53% / 87% |
-| Quotes verified word for word | 100% | n/a |
+| BROKEN calls the jury agreed with | 15 of 24 | 8 of 49 |
+| Quotes found word for word in the cited filing | 100% (432 of 432) | n/a |
 | False alerts per position-quarter | 0.95 | 1.25 |
-| Alerts per position-quarter | 1.35 | 1.50 |
+| Status changes per position-quarter | 1.35 | 1.50 |
 
-Agreement on running status carries the last status through quarters with no new evidence; a monitor that never alerts would score 49% on it. Agreement is counted per pillar-quarter, so each thesis carries 16 rows. Filing counts matter only for the naive filing tracker (one alert per filing, 317 alerts in total), where NWSA's 245 daily buyback notices out of its 260 filings dominate.
+Kappa is agreement corrected for chance (0 is chance, 1 is perfect); here it compares the agent with the jury, not two people. A position-quarter is one stock over one 3-month window (5 stocks × 4 quarters = 20). Strict recall counts only BROKEN; lenient also counts WEAKENING. A quote found in the filing shows the quote is real, not that it supports the rating.
 
-The source theses are third-party write-ups and are not in the repo (`data/private/` is gitignored). To reproduce, add your own theses in the format of `docs/examples/` and `eval/label_template.csv`.
+Agreement on running status carries the last status through quarters with no new evidence; a monitor that never alerts would score 49% on it. Agreement is counted per pillar-quarter, so each thesis carries 16 rows. Filing counts matter only for the naive filing tracker (one alert per filing, 317 alerts in total), where NWSA's 244 daily buyback notices out of its 259 counted filings dominate. One more NWSA notice was filed on the last day of the window; the agent processed it and the tracker's count leaves it out.
+
+The source theses are third-party write-ups and are not in the repo (`data/private/` is gitignored), so this table can only be reproduced with them.
 
 A full sample input and output, the Costco demo thesis run end to end, is in `reports/demo/demo.md`.
 
@@ -105,11 +134,11 @@ A full sample input and output, the Costco demo thesis run end to end, is in `re
 
 ### Value against today's process
 
-Today an analyst gets an alert for every filing (the naive tracker) or for every keyword mention (the baseline). Over a year on the 5 test positions, a plain filing feed sent 317 alerts, or 58 without NWSA's daily buyback notices. The agent sent 27, each tied to a pillar and backed by a quote checked word for word against the filing. It caught all 15 pillar-quarters the jury called BROKEN; the keyword baseline caught 8. The agent doesn't replace reading the 10-K at earnings. It points the analyst to the filing and the sentence that bear on the thesis between reviews.
+Today an analyst gets an alert for every filing (the naive tracker) or for every keyword mention (the baseline). Over a year on the 5 test positions, a plain filing feed sent 317 alerts, or 73 without NWSA's 244 daily buyback notices. The agent raised 59 alert cards: 34 status changes and 25 requests for a human look. Counted once per pillar per quarter, as the eval counts, the agent made 27 status changes and the keyword rule made 30. 8 of the agent's 27 matched the jury's labels, against 5 of the keyword rule's 30. The agent's 24 BROKEN calls included all 15 the jury made; the keyword rule made 49 and found 8. The agent doesn't replace reading the 10-K at earnings. It points the analyst to the filing and the sentence that bear on the thesis between reviews.
 
-The alerts aren't clean yet. 19 of the 27 changed a status the jury did not change, mostly over-called BROKENs (see the diagnosis in `reports/v1/results.md`). Fixing that comes before any rollout.
+The alerts aren't clean yet. 19 of the agent's 27 status changes did not match the jury: in 15 the jury saw no change that quarter, and in 4 it changed to a different status. Most are over-called BROKENs (see the diagnosis in `reports/v1/results.md`). Fixing that comes before any rollout.
 
-On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-name book, and took about 50 seconds per filing, unattended.
+On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-name book, and ran unattended. Model time averaged about 11 seconds per filing over all 318 filings, or about 50 seconds for each of the 70 filings where a pillar was assessed.
 
 ### What deployment needs
 
@@ -140,11 +169,13 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 - Section ranking in `retrieval.search_sections`. The spec ranks by query-term counts with title hits counted twice. The code keeps the double title weight but sorts by coverage (how many distinct query terms appear), then density (weighted hits divided by the square root of the section's length), then filing date. On Apple's 10-K/10-Q set, raw counts ranked the 10,987-word financial statements first for "share repurchase program" and left the ~280-word repurchase section out of the top three. Coverage and density put the repurchase sections first.
 - Parser fallback in `parser.split_sections`. The spec falls back to fixed-size chunks when a 10-K or 10-Q yields fewer than 3 sections. Two more cases now trigger it: every heading match is a row from the table of contents, or one section holds 90% or more of the words while over half the sections are under 25 words. Costco writes body headings as `Item 7-Management's Discussion`, with a dash, so the heading pattern (now accepting `.`, `-` and `:`) once matched only the contents table. That gave 21 stub sections plus one of 31,637 words, still reported as `ok`. A fallback is escalated for review, so an honest fallback beats a wrong split. The most concentrated genuine 10-Q in the corpus holds 76% of its words in one section, well under the threshold.
 - Baseline keywords. The spec has the two of us write `baseline_keywords` by hand. Claude drafted them from the proposed pillars, and Nicolas approved them as drafted, with the pillars, before both were frozen. The drafts were checked against the eval filings for vocabulary only. Terms that never appear were dropped (GoDaddy reports "normalized EBITDA" and never writes "Adjusted EBITDA" or "Rule of 40"), and no two keywords for a pillar overlap, so one mention is never counted twice. Keywords were not tuned on baseline verdicts, because that would fit the baseline to the test filings.
-- Labels from an AI jury, with no human labels. The spec has both of us label all 96 pillar-quarters by hand. There wasn't time, so `scripts/label_jury.py` has three `claude-sonnet-5-5` judges (a short seller, a portfolio manager and a forensic accountant) label the 80 test rows. Each judge sees the pillar and about 3,000 words of excerpts from that quarter's filings only, with company, brand and people names masked, and nothing from the agent. Sonnet is used because the agent runs on Opus and Haiku. The label is the 2-of-3 or 3-of-3 vote, and every row had at least two judges agreeing. No human checked these labels, so the results measure how often the agent agrees with this jury, not with a human analyst. The three judges are one model with different prompts, so their mistakes are likely to overlap. Masking hides names but not every clue (brands like theScore BET stay), and excerpts are picked by keyword, so evidence that doesn't use those words can be missed. Details in `docs/jury_spec.md`.
+- Labels from an AI jury, with no human labels. The spec has both of us label all 96 pillar-quarters by hand. There wasn't time, so `scripts/label_jury.py` has three `claude-sonnet-5-5` judges (a short seller, a portfolio manager and a forensic accountant) label the 80 test rows. Each judge sees the pillar and up to about 3,000 words of excerpts from that quarter's filings only, with company, brand and people names masked, and none of the agent's verdicts. The pillars and the keywords that pick the excerpts do come from the agent's decompose step, so the jury and the agent see similar evidence. Sonnet is used because the agent runs on Opus and Haiku. The label is the 2-of-3 or 3-of-3 vote, and every row had at least two judges agreeing. No human checked these labels, so the results measure how often the agent agrees with this jury, not with a human analyst. The three judges are one model with different prompts, so their mistakes are likely to overlap. Masking hides names but not every clue (brands like theScore BET stay), and excerpts are picked by keyword, so evidence that doesn't use those words can be missed. Details in `docs/jury_spec.md`.
 
 ## Limitations
 
 - Small evaluation set (5 test theses), labeled by an AI jury with no human check (see Deviations from the spec).
+- Two failure categories had no human review: no sample of assessments was checked for the wrong criterion, and the 21 hindsight flags were sorted by an AI assistant only.
+- All 20 test pillars were approved as drafted, so the decompose step was not tested on its own.
 - The agent's models and the jury's model may know how these stocks did after the thesis dates. Point-in-time retrieval, the jury's name masking and the quote gate reduce this but can't rule it out.
 - Sections are split with heading patterns. Unusual filings fall back to fixed-size chunks.
 - Filings only: no transcripts, news or prices. Pillars about valuation or sentiment are listed as untestable.
@@ -152,4 +183,4 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 
 ## Contributing
 
-Work on a branch and open a pull request; nobody pushes to `main`. Never commit `.env`, `data/` or `*.db` files. `CLAUDE.md` has the team's working rules and `docs/spec.md` the full design.
+Work on a branch and open a pull request; nobody pushes to `main`. Never commit `.env`, `data/` or `*.db` files. `CLAUDE.md` has the team's working rules, and `docs/spec.md` is the build plan as written on Dec 4. Where it differs from this README, the README is right.
