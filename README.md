@@ -52,11 +52,17 @@ python scripts/ingest.py --ticker COST --start 2023-03-15 --end 2024-03-15
 # 2. Propose pillars for every thesis in data/private/eval/theses.jsonl
 python -m scripts.decompose_all
 
+# 2b. Label the test split with the AI jury, then write labels_final.csv
+python -m scripts.label_jury && python -m scripts.label_jury --merge --jury-only
+
 # 3. Approve pillars and run the monitor in the app
 streamlit run app/streamlit_app.py
 
-# or replay a position from the command line
-python -m thesis_monitor.monitor --thesis cost_2023-03-15 --until 2024-03-15
+# or replay a position from the command line (after run_demo below has added it)
+python -m thesis_monitor.monitor --thesis demo_cost_2023 --until 2024-03-15
+
+# Run the public demo (Costco) end to end and write reports/demo/demo.md
+python -m scripts.run_demo --budget 5
 ```
 
 The app has four pages: add a position, approve pillars, positions (status cards and timeline), and alerts (with agree/disagree feedback). `docs/examples/demo_thesis.md` is a Costco thesis we wrote for testing.
@@ -70,7 +76,7 @@ python -m scripts.check_monitor         # agent layer, offline; also check_decom
 python -m scripts.smoke_monitor         # one real end-to-end run on Haiku (costs cents)
 ```
 
-The `check_*` scripts make no API calls. The `smoke_*` scripts make real calls and default to Haiku.
+`check_jury` and `check_run_eval` cover the labeling jury and the eval runner, also without API calls. The `check_*` scripts make no API calls. The `smoke_*` scripts make real calls and default to Haiku.
 
 ## Evaluation
 
@@ -92,6 +98,40 @@ The eval runs the agent and a keyword-alert baseline over the 5 test theses (BLM
 Agreement on running status carries the last status through quarters with no new evidence; a monitor that never alerts would score 49% on it. Agreement is counted per pillar-quarter, so each thesis carries 16 rows. Filing counts matter only for the naive filing tracker (one alert per filing, 317 alerts in total), where NWSA's 245 daily buyback notices out of its 260 filings dominate.
 
 The source theses are third-party write-ups and are not in the repo (`data/private/` is gitignored). To reproduce, add your own theses in the format of `docs/examples/` and `eval/label_template.csv`.
+
+A full sample input and output, the Costco demo thesis run end to end, is in `reports/demo/demo.md`.
+
+## Impact, deployment and adoption
+
+### Value against today's process
+
+Today an analyst gets an alert for every filing (the naive tracker) or for every keyword mention (the baseline). Over a year on the 5 test positions, a plain filing feed sent 317 alerts, or 58 without NWSA's daily buyback notices. The agent sent 27, each tied to a pillar and backed by a quote checked word for word against the filing. It caught all 15 pillar-quarters the jury called BROKEN; the keyword baseline caught 8. The agent doesn't replace reading the 10-K at earnings. It points the analyst to the filing and the sentence that bear on the thesis between reviews.
+
+The alerts aren't clean yet. 19 of the 27 changed a status the jury did not change, mostly over-called BROKENs (see the diagnosis in `reports/v1/results.md`). Fixing that comes before any rollout.
+
+On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-name book, and took about 50 seconds per filing, unattended.
+
+### What deployment needs
+
+- A daily EDGAR poll in place of the historical replay. Each new filing goes through the same `process_filing` path the replay uses.
+- A scheduler and a shared database. SQLite works for one analyst; a team needs Postgres and logins.
+- An Anthropic API key and a declared SEC User-Agent. The EDGAR client already stays under the SEC rate limit and caches downloads.
+- Thesis privacy. Theses are the fund's own research, so they stay on fund infrastructure, and API use needs data-retention terms that fit the fund's compliance rules.
+- Cost control and an audit trail, which exist already: a USD cap per run, the `llm_calls` table logging every model call, and every verdict and quote stored with the filing it came from.
+
+### Adoption and change management
+
+- The analyst keeps the decision. Nothing is monitored until the analyst approves the pillars, and every alert asks the analyst to agree or disagree.
+- Start in shadow mode: one or two analysts, about ten positions, one quarter, alongside the existing quarterly thesis review. Compare what the agent flagged with what the review found.
+- Measure adoption with the agree rate on alerts, alerts per position per week, and how much earlier than the review a break was flagged. Expand only when the agree rate clears a bar the team sets in advance.
+- Feed every disagreement back into the prompts and the failure log. These are the human labels the eval lacks today.
+
+### Risks
+
+- Over-trust. An analyst may stop reading filings the agent leaves at INTACT, but the agent misses evidence the router doesn't send it, and with AI-jury labels its error rate against a human analyst is unknown.
+- Alert fatigue. At the current false-alert rate, analysts may learn to ignore cards before the over-calling is fixed.
+- Model drift. A model update can change verdicts, so pin model versions and rerun the eval before switching.
+- Flattering history. The models may know how these stocks did, so a historical replay can make the agent look better than it would on live filings.
 
 ## Deviations from the spec
 
