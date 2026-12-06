@@ -16,6 +16,8 @@ Written for run v1 on 2026-12-05. If the tables above were regenerated after a r
 
 6. Cost sits almost entirely in assessment. The run cost $21.33, about $0.30 per filing the agent assessed. The 307 Opus assessment calls took $21.12 and the 318 Haiku routing calls took $0.21, so NWSA's 245 daily buyback notices added almost nothing.
 
+The wrong_criterion count in the failure log is 0 because that category needs a manual review of sampled assessments, and none was done. It doesn't mean no such errors exist.
+
 PENN is the weakest thesis (56% raw agreement, 69% running status). ETSY and NWSA are the strongest at 81%.
 
 ### Recommendations

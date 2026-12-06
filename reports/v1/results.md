@@ -1,6 +1,6 @@
 # Results: v1
 
-Run id `eval-v1`, split `test`, written 2026-12-06 00:03 UTC. Models: claude-haiku-5-5, claude-opus-5-5.
+Run id `eval-v1`, split `test`, written 2026-12-06 00:05 UTC. Models: claude-haiku-5-5, claude-opus-5-5.
 
 Labels: AI jury (labels_final.csv), no human check. These numbers measure agreement with an AI jury, not with a human analyst (README, Deviations from the spec).
 
@@ -111,6 +111,8 @@ Written for run v1 on 2026-12-05. If the tables above were regenerated after a r
 5. The hindsight flags are false positives. All 21 flagged rationales mention a later date that appears in the filing itself: company targets and plan periods (11), loan maturities (7), and fiscal-year names or announced effective dates (3). None uses knowledge of later events. This is Claude's first pass, not a human review.
 
 6. Cost sits almost entirely in assessment. The run cost $21.33, about $0.30 per filing the agent assessed. The 307 Opus assessment calls took $21.12 and the 318 Haiku routing calls took $0.21, so NWSA's 245 daily buyback notices added almost nothing.
+
+The wrong_criterion count in the failure log is 0 because that category needs a manual review of sampled assessments, and none was done. It doesn't mean no such errors exist.
 
 PENN is the weakest thesis (56% raw agreement, 69% running status). ETSY and NWSA are the strongest at 81%.
 
