@@ -102,8 +102,8 @@ def page_approve():
         with st.container(border=True):
             st.markdown(f"**{r['pillar_id']}** · {r['approval_state']}")
             stmt = st.text_input("Statement", r["statement"], key=f"s_{uid}")
-            conf = st.text_input("Confirms if", r["confirms_if"], key=f"c_{uid}")
-            brk = st.text_input("Breaks if", r["breaks_if"], key=f"b_{uid}")
+            conf = st.text_input("What would prove it right", r["confirms_if"], key=f"c_{uid}")
+            brk = st.text_input("What would prove it wrong", r["breaks_if"], key=f"b_{uid}")
             kws = st.text_input("Keywords (comma separated)", ", ".join(json.loads(r["keywords"] or "[]")),
                                 key=f"k_{uid}")
             levels = ["high", "medium", "low"]

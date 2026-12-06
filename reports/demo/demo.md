@@ -8,7 +8,7 @@ Filings processed: 16 of 16. Assessments: 53. Cost: $4.14.
 
 The script approves the proposal as is; in the app the analyst edits or rejects pillars first. Only approved pillars are monitored.
 
-| Pillar | Approval | Statement | Confirms if | Breaks if |
+| Pillar | Approval | Statement | What would prove it right | What would prove it wrong |
 |---|---|---|---|---|
 | P1 | approved | Membership renewal rates in the US and Canada hold around 90% and paid memberships keep growing as new warehouses open, keeping membership fee income growing. | Filings report US and Canada renewal rate around 90% and paid member count and membership fee revenue rising period over period. | Reported US and Canada renewal rate falls meaningfully below roughly 90%, or paid members or membership fee revenue decline. |
 | P2 | approved | Executive membership penetration (share of paid members who are Executive members) keeps rising. | Reported Executive member count grows and its share of paid members increases versus prior periods. | Executive member share of paid members flattens or declines. |

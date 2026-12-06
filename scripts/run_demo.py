@@ -104,7 +104,7 @@ def report(conn, cik: str, window_end: str) -> str:
         "The script approves the proposal as is; in the app the analyst edits or rejects pillars first. "
         "Only approved pillars are monitored.",
         "",
-        "| Pillar | Approval | Statement | Confirms if | Breaks if |",
+        "| Pillar | Approval | Statement | What would prove it right | What would prove it wrong |",
         "|---|---|---|---|---|",
         *[f"| {p['pillar_id']} | {p['approval_state']} | {_cell(p['statement'])} | {_cell(p['confirms_if'])} | "
           f"{_cell(p['breaks_if'])} |" for p in pillars],
