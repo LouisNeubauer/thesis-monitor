@@ -35,4 +35,4 @@ Budget: stops at $15 of spend for the run (`run_cost`). Reruns skip rows whose v
 
 ## Must be disclosed
 
-README "Deviations from the spec": every label comes from the AI jury's majority vote, with no human check. The evidence packs use keyword ranking, so evidence without those keywords can be missed.
+docs/details.md, "Deviations from the spec": every label comes from the AI jury's majority vote, with no human check. The evidence packs use keyword ranking, so evidence without those keywords can be missed.

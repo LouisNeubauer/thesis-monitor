@@ -8,8 +8,8 @@ These were the open questions at the start of the project. Each one is now settl
 
 ## Data
 - Sources: SEC EDGAR 10-K, 10-Q and 8-K filings, including exhibit 99.1.
-- Earnings call transcripts: not used. The prototype reads filings only, so pillars that need transcripts are marked untestable (README, Limitations).
-- New filings: the prototype replays a position's historical filings in date order. Production would poll EDGAR daily (README, Impact, deployment and adoption).
+- Earnings call transcripts: not used. The prototype reads filings only, so pillars that need transcripts are marked untestable (docs/details.md, Limitations).
+- New filings: the prototype replays a position's historical filings in date order. Production would poll EDGAR daily (docs/details.md, Impact, deployment and adoption).
 
 ## The agent
 - Steps: three model steps, not one agent. Decompose (strong model, once per thesis), route (fast model, once per filing) and assess (strong model with a tool loop, once per pillar a filing touches). Code verifies quotes and applies status rules.
