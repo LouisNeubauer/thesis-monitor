@@ -197,6 +197,8 @@ streamlit run app/streamlit_app.py
 
 To spend cents instead of dollars, set `MODEL_STRONG=claude-haiku-5-5` in `.env` first. To spend nothing, read the committed `reports/demo/demo.md`. Rerunning `run_demo` overwrites that file.
 
+`docs/demo/keystone.html` is a clickable interface built from our runs (the Costco demo and the five eval theses). Open it in any browser; no install. Rebuild it with `python -m scripts.build_demo_html`, which needs our private eval data.
+
 The app has four pages: add a position, approve pillars, positions (status cards and timeline), and alerts (with agree/disagree feedback). `docs/examples/demo_thesis.md` is a Costco thesis we wrote for testing.
 
 ### How the evaluation was run (needs the private theses)

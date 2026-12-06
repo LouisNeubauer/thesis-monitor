@@ -1,0 +1,798 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keystone</title>
+<!-- Built by scripts/build_demo_html.py from docs/demo/keystone.template.html. Open in any browser. -->
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&amp;family=Space+Grotesk:wght@500;600&amp;display=swap">
+<style>
+/* VOICE work: an analyst's desk tool, dense and quiet
+   IDEA a research terminal inbox: alerts arrive, each one points at the sentence that moved a pillar
+   PICTURE the open alert with its quoted sentence; the filing calendar on the position screen
+   COLOUR white panels on a light stone ground, ink sidebar, one blue accent, status red/amber/green
+   TYPE Space Grotesk for titles and figures + Inter for text
+   LAYOUT laptop: sidebar | list | detail; phone: nav strip on top, list then detail stacked */
+:root{color-scheme:light dark;--bg:light-dark(#F4F4F1,#0F1115);--panel:light-dark(#FFFFFF,#171A20);--side:light-dark(#14171D,#0A0C0F);--line:light-dark(#E3E3DE,#2A2E36);--ink:light-dark(#15171C,#ECEDEF);--ink2:light-dark(#3F4450,#B9BDC6);--mute:light-dark(#5B616E,#8E94A0);--accent:light-dark(#2446C7,#8AA2FF);--accentBg:light-dark(#EEF1FC,#1C2547);--quote:light-dark(#F6F6F3,#1F232A);--okBg:light-dark(#E3F1EC,#123328);--ok:light-dark(#0B5E4A,#7FD3B5);--wkBg:light-dark(#FDF0D5,#3A2C0C);--wk:light-dark(#8A4B08,#F2C46B);--brBg:light-dark(#FBE3E6,#3D1620);--br:light-dark(#9B1C31,#FF9AAA)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+button{font:inherit;color:inherit}
+a{color:var(--accent)}
+.shell{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}
+.side{background:var(--side);color:#E6E8EC;padding:20px 14px;display:flex;flex-direction:column;gap:22px}
+.brand{display:flex;align-items:center;gap:10px;padding:0 8px}
+.brand b{font-family:'Space Grotesk',sans-serif;font-size:19px;font-weight:600}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav>button{flex:0 0 auto}
+.sidefoot{margin-top:auto;padding:0 8px;font-size:13px;color:#9AA0AB}
+.main{padding:24px clamp(16px,3vw,36px) 56px;display:flex;flex-direction:column;gap:20px}
+.top{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-end;gap:12px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+.h1{margin:0;font-family:'Space Grotesk',sans-serif;font-size:32px;line-height:1.1;letter-spacing:-.02em;font-weight:600}
+.h2{margin:0;font-family:'Space Grotesk',sans-serif;font-size:20px;line-height:1.25;font-weight:600}
+.sub{margin:4px 0 0;color:var(--ink2);max-width:760px}
+.muted{color:var(--mute);font-size:13px}
+.label{font-size:13px;font-weight:600;color:var(--mute)}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px}
+.pad{padding:22px}
+.stats{display:flex;flex-wrap:wrap;gap:10px}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 16px}
+.stat b{display:block;font-family:'Space Grotesk',sans-serif;font-size:24px;font-weight:600;white-space:nowrap}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.inbox{display:grid;grid-template-columns:minmax(0,340px) minmax(0,1fr);gap:16px;align-items:start}
+.list{display:flex;flex-direction:column;gap:8px;max-height:calc(100vh - 230px);overflow-y:auto;padding-right:4px}
+.quote{margin:0;padding:14px 18px;background:var(--quote);border-left:3px solid var(--accent);border-radius:0 10px 10px 0;font-size:16px;line-height:1.5;overflow-wrap:anywhere}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.box{background:var(--quote);border-radius:10px;padding:14px 16px}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.btn{min-height:44px;padding:0 16px;border-radius:10px;cursor:pointer;font-weight:500;background:var(--panel);border:1px solid var(--line)}
+.btn:hover{border-color:var(--accent)}
+.cal{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.mon{background:var(--panel);padding:8px 6px 10px;display:flex;flex-direction:column;gap:6px;min-height:118px}
+.dots{display:flex;gap:3px;margin-top:3px}
+.book{display:grid;grid-template-columns:2fr 1.6fr .9fr .9fr 1fr;gap:12px;align-items:center}
+.pill{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:16px;align-items:start}
+.qgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr);gap:6px 16px;align-items:center}
+.pt{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(10,12,15,.6);display:flex;align-items:center;justify-content:center;padding:16px}
+.dlg{background:var(--panel);color:var(--ink);border-radius:16px;width:100%;max-width:780px;max-height:calc(100vh - 32px);overflow:auto;padding:clamp(20px,3vw,32px);display:flex;flex-direction:column;gap:18px}
+.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.step{background:var(--quote);border-radius:12px;padding:14px}
+.step b{display:block;font-family:'Space Grotesk',sans-serif;font-size:16px;margin:8px 0 4px}
+.num{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#FFFFFF;font-size:13px;font-weight:600;align-items:center;justify-content:center}
+.legend{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:8px 14px;align-items:baseline;font-size:14px}
+.tour{background:var(--accentBg);border:1px solid var(--accent);border-radius:12px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.primary{background:var(--accent);color:#FFFFFF;border-color:var(--accent)}
+.gl{display:grid;grid-template-columns:minmax(0,190px) minmax(0,1fr);gap:12px 20px;margin:0}
+.gl dt{font-weight:600}
+.gl dd{margin:0;color:var(--ink2);font-size:14px}
+.field{display:flex;flex-direction:column;gap:6px;font-size:14px;font-weight:500}
+.inp{font:16px/1.5 Inter,system-ui,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+.inp:focus{outline:2px solid var(--accent);outline-offset:1px}
+textarea.inp{resize:vertical}
+.steps{display:flex;flex-wrap:wrap;gap:8px}
+.yr{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1fr);gap:18px;padding:18px 0;border-top:1px solid var(--line)}
+.note{background:var(--wkBg);color:var(--wk);border-radius:10px;padding:10px 14px;font-size:14px}
+.okbox{background:var(--okBg);color:var(--ok);border-radius:12px;padding:16px 18px}
+@media(max-width:1000px){.yr{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:1000px){.inbox,.pill{grid-template-columns:minmax(0,1fr)}.qgrid{grid-template-columns:repeat(2,minmax(0,1fr))}.list{max-height:360px}}
+@media(max-width:760px){.shell{grid-template-columns:minmax(0,1fr)}.side{padding:12px 16px;gap:10px}.nav{flex-direction:row;overflow-x:auto}.sidefoot{display:none}.h1{font-size:26px}.two,.qgrid,.bar{grid-template-columns:minmax(0,1fr)}.book{grid-template-columns:1.4fr 1fr;row-gap:6px}.bk-x{display:none}.flow{grid-template-columns:repeat(2,minmax(0,1fr))}.gl{grid-template-columns:minmax(0,1fr);gap:2px}.gl dd{margin-bottom:10px}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<template id="tpl">
+<div class="shell">
+
+<aside class="side">
+<div class="brand">
+<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#8AA2FF" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11a8 8 0 0 1 16 0v9"></path><path d="M9.5 4.6 12 9l2.5-4.4"></path><path d="M2 20h20"></path></svg>
+<b>Keystone</b>
+</div>
+<nav class="nav" aria-label="Main">
+<sc-for list="{{nav}}" as="n" hint-placeholder-count="6">
+<button type="button" onClick="{{n.go}}" aria-current="{{n.current}}" style="{{n.style}}"><span>{{n.label}}</span><span style="{{n.countStyle}}">{{n.count}}</span></button>
+</sc-for>
+</nav>
+<div class="sidefoot">Six positions replayed over 12 months of real SEC filings: our own Costco demo thesis and five public activist theses.</div>
+</aside>
+
+<main class="main">
+
+<sc-if value="{{touring}}" hint-placeholder-val="{{false}}">
+<div class="tour" role="region" aria-label="Guided tour" aria-live="polite">
+<div style="flex: 1 1 420px">
+<div class="label" style="color: var(--accent)">Tour · step {{ts.n}} of 5</div>
+<div style="font-weight: 600; margin: 2px 0 4px">{{ts.title}}</div>
+<div style="font-size: 14px; color: var(--ink2)">{{ts.text}}</div>
+</div>
+<div class="row">
+<sc-if value="{{ts.hasBack}}" hint-placeholder-val="{{false}}"><button type="button" class="btn" onClick="{{tourBack}}">Back</button></sc-if>
+<button type="button" class="btn primary" onClick="{{tourNext}}">{{ts.nextLabel}}</button>
+<button type="button" class="btn" onClick="{{tourEnd}}">End tour</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{v.inbox}}" hint-placeholder-val="{{true}}">
+<div class="top">
+<div><h1 class="h1">Inbox</h1><p class="sub">A card appears only when a pillar changes status or needs a human look. 334 filings across six positions produced these 62.</p></div>
+<div class="stats"><div class="stat"><b>{{unread}}</b><span class="muted">to review</span></div><div class="stat"><b>334</b><span class="muted">filings read</span></div></div>
+</div>
+<div class="chips" role="group" aria-label="Filter by position">
+<sc-for list="{{filters}}" as="c" hint-placeholder-count="7"><button type="button" onClick="{{c.go}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}} <span style="opacity: .7">{{c.count}}</span></button></sc-for>
+</div>
+<div class="inbox">
+<div class="list" role="list">
+<sc-for list="{{alerts}}" as="a" hint-placeholder-count="5">
+<button type="button" role="listitem" onClick="{{a.open}}" aria-current="{{a.selected}}" style="{{a.itemStyle}}">
+<span class="row" style="justify-content: space-between"><span style="font-weight: 600">{{a.ticker}} · {{a.pillar}} {{a.pname}}</span><span class="muted" style="white-space: nowrap">{{a.dateF}}</span></span>
+<span class="row" style="margin-top: 8px"><span style="{{a.fromStyle}}">{{a.fromL}}</span><span class="muted">{{a.arrow}}</span><span style="{{a.toStyle}}">{{a.to}}</span><span class="muted" style="margin-left: auto">{{a.state}}</span></span>
+</button>
+</sc-for>
+</div>
+
+<article class="panel pad" aria-live="polite" style="display: flex; flex-direction: column; gap: 16px">
+<div class="row"><span style="{{sa.fromStyle}}">{{sa.fromL}}</span><span class="muted">{{sa.arrow}}</span><span style="{{sa.toStyle}}">{{sa.to}}</span><span class="muted">{{sa.kindText}}</span></div>
+<div>
+<h2 class="h2" style="font-size: 24px">{{sa.company}}: {{sa.pname}}</h2>
+<p style="margin: 6px 0 0; color: var(--ink2); font-size: 14px">{{sa.pillar}}. {{sa.statement}}</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div class="label">{{sa.quoteLabel}}</div>
+<sc-for list="{{sa.quotes}}" as="q" hint-placeholder-count="1"><blockquote class="quote">“{{q}}”</blockquote></sc-for>
+<div class="row muted" style="flex-wrap: nowrap; align-items: flex-start"><svg style="flex: 0 0 16px; margin-top: 2px" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12l5 5 9-10"></path></svg><span style="flex: 1 1 240px">Found word for word in the {{sa.form}} filed {{sa.dateF}}, {{sa.loc}}</span></div>
+</div>
+<div class="box"><div class="label">Keystone's reading</div><p style="margin: 6px 0 0; font-size: 14px">{{sa.reading}}</p></div>
+<div class="two">
+<div class="box"><div class="label" style="color: var(--br)">What would prove this pillar wrong</div><p style="margin: 6px 0 0; font-size: 14px">{{sa.breaks}}</p></div>
+<div class="box"><div class="label" style="color: var(--ok)">What would prove it right</div><p style="margin: 6px 0 0; font-size: 14px">{{sa.confirms}}</p></div>
+</div>
+<p class="muted" style="margin: 0">Suggested next step: {{sa.action}} · Confidence: {{sa.conf}}</p>
+<div class="row" style="padding-top: 14px; border-top: 1px solid var(--line)">
+<button type="button" class="btn" onClick="{{sa.agree}}" aria-pressed="{{sa.agreed}}" style="{{sa.agreeStyle}}">Agree</button>
+<button type="button" class="btn" onClick="{{sa.disagree}}" aria-pressed="{{sa.disagreed}}" style="{{sa.disagreeStyle}}">Disagree</button>
+<button type="button" class="btn" onClick="{{sa.toggleDone}}" aria-pressed="{{sa.done}}">{{sa.doneLabel}}</button>
+<button type="button" class="btn" onClick="{{sa.toPillar}}" style="margin-left: auto; color: var(--accent)">Open {{sa.ticker}} {{sa.pillar}} →</button>
+</div>
+<p class="muted" style="margin: -8px 0 0">{{sa.feedbackText}}</p>
+</article>
+</div>
+</sc-if>
+
+<sc-if value="{{v.book}}" hint-placeholder-val="{{false}}">
+<div class="top">
+<div><h1 class="h1">Book</h1><p class="sub">Six positions, each replayed over its own 12 months of SEC filings. The pillars that broke come first. Click a position to open it.</p></div>
+<div class="row"><span style="{{chipBr}}">{{tot.b}} pillars broken</span><span style="{{chipWk}}">{{tot.w}} weakening</span><span style="{{chipOk}}">{{tot.i}} intact</span></div>
+</div>
+<div class="panel pad">
+<div class="book label" aria-hidden="true" style="padding-bottom: 10px"><span>Position</span><span>Pillars at the end of the year</span><span class="bk-x" style="text-align: right">Alert cards</span><span class="bk-x" style="text-align: right">Filings read</span><span class="bk-x">Last alert</span></div>
+<sc-for list="{{book}}" as="r" hint-placeholder-count="6">
+<div class="book" style="padding: 10px 0; border-top: 1px solid var(--line)">
+<button type="button" onClick="{{r.go}}" style="background: none; border: 0; padding: 0; cursor: pointer; text-align: left; min-height: 44px"><span style="display: block; font-weight: 600; color: var(--accent)">{{r.company}} →</span><span class="muted">{{r.ticker}} · {{r.window}} · {{r.source}}</span></button>
+<span>
+<span style="display: flex; gap: 2px; height: 10px; max-width: 180px" aria-hidden="true"><sc-for list="{{r.segs}}" as="s" hint-placeholder-count="3"><span style="{{s.style}}"></span></sc-for></span>
+<span class="muted" style="display: block; margin-top: 6px">{{r.healthText}}</span>
+</span>
+<span class="bk-x" style="text-align: right"><b>{{r.cards}}</b><span class="muted" style="display: block">{{r.reviewText}}</span></span>
+<span class="bk-x" style="text-align: right">{{r.filings}}</span>
+<span class="bk-x">{{r.last}}</span>
+</div>
+</sc-for>
+</div>
+<p class="muted" style="margin: 0">62 alert cards from 334 filings. 244 of News Corp's 260 filings are daily buyback notices; a plain filing feed would alert on every one. Costco's thesis is our own demo; the other five are public activist theses we used to test Keystone.</p>
+</sc-if>
+
+<sc-if value="{{v.position}}" hint-placeholder-val="{{false}}">
+<div class="chips" role="group" aria-label="Choose a position">
+<sc-for list="{{posChips}}" as="c" hint-placeholder-count="6"><button type="button" onClick="{{c.go}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button></sc-for>
+</div>
+<div class="top">
+<div><p class="muted" style="margin: 0 0 4px">{{P.ticker}} · thesis: {{P.source}} · monitored {{P.window}}</p><h1 class="h1">{{P.title}}</h1></div>
+<div class="stats"><sc-for list="{{P.stats}}" as="s" hint-placeholder-count="4"><div class="stat"><b>{{s.v}}</b><span class="muted">{{s.l}}</span></div></sc-for></div>
+</div>
+<section class="panel pad" aria-labelledby="cal-h" style="display: flex; flex-direction: column; gap: 12px">
+<div class="row" style="justify-content: space-between"><h2 id="cal-h" class="h2">Every filing, read against the pillars</h2><span class="muted">Dots: pillars a filing was read against. Blue: the filing raised a card; click it.</span></div>
+<div class="cal">
+<sc-for list="{{P.months}}" as="m" hint-placeholder-count="13">
+<div class="mon">
+<span class="label">{{m.name}}</span>
+<sc-for list="{{m.filings}}" as="f" hint-placeholder-count="1">
+<sc-if value="{{f.alert}}" hint-placeholder-val="{{false}}"><button type="button" onClick="{{f.open}}" title="{{f.title}}" style="{{f.style}}"><span style="display: block; font-weight: 600">{{f.form}} · {{f.day}}</span><span class="dots"><sc-for list="{{f.dots}}" as="d" hint-placeholder-count="5"><span style="{{d}}"></span></sc-for></span></button></sc-if>
+<sc-if value="{{f.quiet}}" hint-placeholder-val="{{true}}"><span title="{{f.title}}" style="{{f.style}}"><span style="display: block; font-weight: 600">{{f.form}} · {{f.day}}</span><span class="dots"><sc-for list="{{f.dots}}" as="d" hint-placeholder-count="5"><span style="{{d}}"></span></sc-for></span></span></sc-if>
+</sc-for>
+<sc-if value="{{m.hasMore}}" hint-placeholder-val="{{false}}"><span class="muted">+{{m.more}} more filings, no card</span></sc-if>
+</div>
+</sc-for>
+</div>
+</section>
+<section class="pill" aria-labelledby="pl-h">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<h2 id="pl-h" class="h2" style="margin-bottom: 4px">Pillars</h2>
+<sc-for list="{{P.pillars}}" as="p" hint-placeholder-count="4">
+<button type="button" onClick="{{p.pick}}" aria-pressed="{{p.selected}}" style="{{p.cardStyle}}">
+<span class="row" style="justify-content: space-between"><span class="label">{{p.id}} · {{p.name}}</span><span style="{{p.badgeStyle}}">{{p.status}}</span></span>
+<span style="display: block; margin-top: 6px; font-size: 14px">{{p.short}}</span>
+</button>
+</sc-for>
+</div>
+<article class="panel pad" aria-live="polite" style="display: flex; flex-direction: column; gap: 16px">
+<div class="row"><span class="label">{{sel.id}} · {{sel.name}}</span><span style="{{sel.badgeStyle}}">{{sel.status}}</span></div>
+<h3 class="h2" style="font-size: 21px">{{sel.statement}}</h3>
+<div class="two">
+<div class="box"><div class="label" style="color: var(--ok)">What would prove it right</div><p style="margin: 6px 0 0; font-size: 14px">{{sel.confirms}}</p></div>
+<div class="box"><div class="label" style="color: var(--br)">What would prove it wrong</div><p style="margin: 6px 0 0; font-size: 14px">{{sel.breaks}}</p></div>
+</div>
+<div>
+<div class="label" style="margin-bottom: 8px">Status history</div>
+<sc-for list="{{sel.hist}}" as="h" hint-placeholder-count="2">
+<div class="row" style="padding: 4px 0"><span class="muted" style="min-width: 96px">{{h.date}}</span><span style="font-size: 14px">{{h.text}}</span></div>
+</sc-for>
+</div>
+<div style="border-top: 1px solid var(--line); padding-top: 14px"><div class="label" style="margin-bottom: 6px">What the filings said</div><p style="margin: 0; font-size: 14px; color: var(--ink2)">{{sel.why}}</p></div>
+</article>
+</section>
+<sc-if value="{{P.hasUntestable}}" hint-placeholder-val="{{false}}">
+<section class="panel pad" aria-labelledby="un-h">
+<h2 id="un-h" class="h2">Not monitored</h2>
+<p class="muted" style="margin: 4px 0 10px">Filings can't confirm or break these claims, so Keystone set them aside when it proposed the pillars.</p>
+<ul style="margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 4px"><sc-for list="{{P.untestable}}" as="u" hint-placeholder-count="4"><li>{{u}}</li></sc-for></ul>
+</section>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{v.review}}" hint-placeholder-val="{{false}}">
+<div class="chips" role="group" aria-label="Choose a position">
+<sc-for list="{{posChips}}" as="c" hint-placeholder-count="6"><button type="button" onClick="{{c.go}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button></sc-for>
+</div>
+<div class="top">
+<div><h1 class="h1">Quarterly review: {{P.company}}</h1><p class="sub">Keystone runs between reviews. At each review you read what changed, not every filing that came in. {{R.summary}}</p></div>
+<div class="stats"><div class="stat"><b>{{R.filings}}</b><span class="muted">filings</span></div><div class="stat"><b>{{R.cards}}</b><span class="muted">cards</span></div></div>
+</div>
+<div class="qgrid">
+<sc-for list="{{R.quarters}}" as="q" hint-placeholder-count="4">
+<article class="panel" style="display: flex; flex-direction: column; gap: 10px; padding: 18px">
+<div><div class="h2" style="font-size: 18px">{{q.name}}</div><div class="muted">{{q.dates}}</div></div>
+<div style="font-size: 14px; color: var(--ink2)">{{q.read}}</div>
+<div style="padding-top: 10px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 4px">
+<div class="label">What changed</div>
+<sc-for list="{{q.changes}}" as="c" hint-placeholder-count="1">
+<sc-if value="{{c.link}}" hint-placeholder-val="{{true}}"><button type="button" onClick="{{c.open}}" style="background: none; border: 0; padding: 4px 0; text-align: left; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--accent)">{{c.text}} →</button></sc-if>
+<sc-if value="{{c.plain}}" hint-placeholder-val="{{false}}"><div style="font-size: 14px; color: var(--mute)">{{c.text}}</div></sc-if>
+</sc-for>
+</div>
+</article>
+</sc-for>
+</div>
+</sc-if>
+
+<sc-if value="{{v.add}}" hint-placeholder-val="{{false}}">
+<div class="top">
+<div><h1 class="h1">New position</h1><p class="sub">Write down why you own the stock. Keystone turns it into pillars a filing can check, and nothing is monitored until you approve them.</p></div>
+<div class="steps"><sc-for list="{{A.steps}}" as="st" hint-placeholder-count="3"><span style="{{st.style}}">{{st.label}}</span></sc-for></div>
+</div>
+
+<sc-if value="{{A.write}}" hint-placeholder-val="{{true}}">
+<section class="panel pad" style="display: flex; flex-direction: column; gap: 14px">
+<div class="row" style="align-items: flex-end; gap: 12px">
+<label class="field" style="flex: 0 1 140px">Ticker<input class="inp" value="{{A.ticker}}" onChange="{{A.setTicker}}"></label>
+<label class="field" style="flex: 0 1 200px">Thesis date<input class="inp" type="date" value="{{A.date}}" onChange="{{A.setDate}}"></label>
+<span class="muted" style="flex: 1 1 240px">Keystone reads only filings published after this date.</span>
+</div>
+<label class="field">Your thesis<textarea class="inp" rows="16" value="{{A.text}}" onChange="{{A.setText}}"></textarea></label>
+<p class="muted" style="margin: 0">Filled in with our Costco demo thesis. Write it the way you would for your PM: the reasons you own the stock and what you expect to see. Valuation and price targets are fine to include; Keystone sets aside anything a filing can't check.</p>
+<sc-if value="{{A.changed}}" hint-placeholder-val="{{false}}"><div class="note">This demo can only show the pillars Keystone proposed for the example thesis. The real app runs Keystone on whatever you paste. <button type="button" onClick="{{A.reset}}" style="background: none; border: 0; padding: 0; cursor: pointer; color: inherit; font-weight: 600; text-decoration: underline">Restore the example</button></div></sc-if>
+<div class="row"><button type="button" class="btn primary" onClick="{{A.propose}}">Propose pillars</button><span class="muted">In the app this takes about a minute on Claude Opus.</span></div>
+</section>
+</sc-if>
+
+<sc-if value="{{A.approve}}" hint-placeholder-val="{{false}}">
+<p class="sub" style="margin: 0">Keystone proposed {{A.n}} pillars for {{A.ticker}}. Read each one, edit the wording if it isn't what you meant, and approve or reject it.</p>
+<sc-for list="{{A.pillars}}" as="p" hint-placeholder-count="5">
+<article class="panel pad" style="display: flex; flex-direction: column; gap: 12px">
+<div class="row" style="justify-content: space-between"><span class="label">{{p.id}} · {{p.name}}</span><span style="{{p.stateStyle}}">{{p.stateLabel}}</span></div>
+<label class="field">The pillar<textarea class="inp" rows="2" value="{{p.statement}}" onChange="{{p.setStatement}}"></textarea></label>
+<div class="two">
+<label class="field"><span style="color: var(--ok)">What would prove it right</span><textarea class="inp" rows="3" value="{{p.confirms}}" onChange="{{p.setConfirms}}"></textarea></label>
+<label class="field"><span style="color: var(--br)">What would prove it wrong</span><textarea class="inp" rows="3" value="{{p.breaks}}" onChange="{{p.setBreaks}}"></textarea></label>
+</div>
+<div class="row"><span class="muted">Where it shows up:</span><sc-for list="{{p.sources}}" as="src" hint-placeholder-count="3"><span style="padding: 2px 8px; border-radius: 6px; background: var(--quote); font-size: 13px">{{src}}</span></sc-for></div>
+<div class="row"><button type="button" class="btn" onClick="{{p.approve}}" aria-pressed="{{p.approved}}" style="{{p.approveStyle}}">Approve</button><button type="button" class="btn" onClick="{{p.reject}}" aria-pressed="{{p.rejected}}" style="{{p.rejectStyle}}">Reject</button></div>
+</article>
+</sc-for>
+<section class="panel pad">
+<h2 class="h2" style="font-size: 18px">Set aside: filings can't check these</h2>
+<p class="muted" style="margin: 4px 0 10px">Keystone won't monitor these. Keep an eye on them yourself.</p>
+<ul style="margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 4px"><sc-for list="{{A.untestable}}" as="u" hint-placeholder-count="4"><li>{{u}}</li></sc-for></ul>
+</section>
+<div class="row"><button type="button" class="btn" onClick="{{A.back}}">Back to the thesis</button><button type="button" class="btn primary" onClick="{{A.start}}" style="{{A.startStyle}}">{{A.startLabel}}</button><span class="muted">{{A.tally}}</span></div>
+</sc-if>
+
+<sc-if value="{{A.done}}" hint-placeholder-val="{{false}}">
+<div class="okbox"><div style="font-weight: 600; font-size: 17px">Monitoring started for {{A.ticker}}</div><p style="margin: 6px 0 0; font-size: 15px">Keystone will read every new {{A.ticker}} filing against your {{A.nApproved}} approved pillars and send a card only when one changes status or needs a look. In this demo Costco has already been replayed over a full year, so you can see what that looks like.</p></div>
+<div class="row"><button type="button" class="btn primary" onClick="{{A.openPos}}">See the Costco position</button><button type="button" class="btn" onClick="{{A.restart}}">Add another position</button></div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{v.renew}}" hint-placeholder-val="{{false}}">
+<div class="chips" role="group" aria-label="Choose a position">
+<sc-for list="{{posChips}}" as="c" hint-placeholder-count="6"><button type="button" onClick="{{c.go}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button></sc-for>
+</div>
+<div class="top">
+<div><h1 class="h1">Year-end review: {{P.company}}</h1><p class="sub">Twelve months after {{P.startF}}, decide what Keystone should watch next year. For each pillar, keep it, rewrite it, or retire it. Last year's history stays attached.</p></div>
+<div class="stats"><div class="stat"><b>{{R.filings}}</b><span class="muted">filings this year</span></div><div class="stat"><b>{{R.cards}}</b><span class="muted">cards</span></div></div>
+</div>
+<div class="note">Design for the next version. Keystone doesn't do this yet: today a thesis is monitored until you replace it, and nothing on this screen is saved.</div>
+<section class="panel pad" style="padding-top: 8px; padding-bottom: 8px">
+<sc-for list="{{Y.pillars}}" as="p" hint-placeholder-count="4">
+<div class="yr" style="{{p.rowStyle}}">
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div class="label">{{p.id}} · {{p.name}}</div>
+<div style="font-size: 14px">{{p.statement}}</div>
+<div class="row"><sc-for list="{{p.path}}" as="s" hint-placeholder-count="2"><span style="{{s.style}}">{{s.label}}</span><span class="muted">{{s.arrow}}</span></sc-for></div>
+<div class="muted">{{p.yearText}}</div>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<div class="label">{{p.evLabel}}</div>
+<sc-if value="{{p.hasQuote}}" hint-placeholder-val="{{true}}"><blockquote class="quote" style="font-size: 14px">“{{p.quote}}”</blockquote><span class="muted">{{p.quoteSrc}}</span></sc-if>
+<sc-if value="{{p.noQuote}}" hint-placeholder-val="{{false}}"><span style="font-size: 14px; color: var(--ink2)">No filing produced a card for this pillar all year.</span></sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<div class="label">Keystone suggests: {{p.suggestLabel}}</div>
+<div style="font-size: 14px; color: var(--ink2)">{{p.suggestWhy}}</div>
+<div class="row"><sc-for list="{{p.choices}}" as="ch" hint-placeholder-count="3"><button type="button" class="btn" onClick="{{ch.pick}}" aria-pressed="{{ch.on}}" style="{{ch.style}}">{{ch.label}}</button></sc-for></div>
+<sc-if value="{{p.rewriting}}" hint-placeholder-val="{{false}}"><label class="field">Year 2 wording<textarea class="inp" rows="4" value="{{p.draft}}" onChange="{{p.setDraft}}"></textarea></label></sc-if>
+</div>
+</div>
+</sc-for>
+<sc-for list="{{Y.added}}" as="a" hint-placeholder-count="0">
+<div style="padding: 18px 0; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px">
+<div class="row" style="justify-content: space-between"><span class="label">New pillar {{a.n}}</span><button type="button" class="btn" onClick="{{a.remove}}">Remove</button></div>
+<textarea class="inp" rows="2" value="{{a.text}}" onChange="{{a.setText}}" placeholder="A new reason to own the stock, written so a filing can check it"></textarea>
+</div>
+</sc-for>
+<div style="padding: 14px 0; border-top: 1px solid var(--line)"><button type="button" class="btn" onClick="{{Y.add}}">+ Add a new pillar</button></div>
+</section>
+<sc-if value="{{Y.started}}" hint-placeholder-val="{{false}}"><div class="okbox"><div style="font-weight: 600">Year 2 set up for {{P.company}}</div><p style="margin: 6px 0 0; font-size: 15px">{{Y.startedText}}</p></div></sc-if>
+<div class="row"><button type="button" class="btn primary" onClick="{{Y.start}}" style="{{Y.startStyle}}">Start year 2</button><span class="muted">{{Y.tally}}</span></div>
+</sc-if>
+
+<sc-if value="{{v.record}}" hint-placeholder-val="{{false}}">
+<div class="top">
+<div><h1 class="h1">Track record</h1><p class="sub">Keystone replayed the five activist theses over 12 months of filings each, 80 pillar-quarters in all, against a keyword-alert rule. The labels come from an AI jury of three Claude Sonnet judges and no person checked them, so these numbers show agreement with that jury, not accuracy against a human analyst.</p></div>
+</div>
+<div class="tiles">
+<div class="stat"><span class="muted">Agreement with the jury's labels</span><b style="color: var(--accent)">72%</b><span class="muted">58 of 80. Keyword rule: 29%</span></div>
+<div class="stat"><span class="muted">Breaks the jury found that Keystone caught</span><b style="color: var(--accent)">15 of 15</b><span class="muted">Keyword rule: 8 of 15</span></div>
+<div class="stat"><span class="muted">BROKEN calls the jury agreed with</span><b style="color: var(--accent)">15 of 24</b><span class="muted">Keyword rule: 8 of 49</span></div>
+<div class="stat"><span class="muted">False alerts per position-quarter</span><b style="color: var(--accent)">0.95</b><span class="muted">Keyword rule: 1.25</span></div>
+</div>
+<section class="panel pad" aria-labelledby="pp-h">
+<h2 id="pp-h" class="h2" style="margin-bottom: 8px">Agreement with the jury, position by position</h2>
+<div class="pt label" aria-hidden="true" style="border-top: 0"><span>Position</span><span style="text-align: right">Keystone</span><span style="text-align: right">Keyword rule</span><span style="text-align: right">Always INTACT</span></div>
+<sc-for list="{{perPos}}" as="r" hint-placeholder-count="5"><div class="pt"><span style="font-weight: 600">{{r.name}}</span><span style="text-align: right; font-weight: 600; color: var(--accent)">{{r.agent}}</span><span style="text-align: right">{{r.kw}}</span><span style="text-align: right">{{r.flat}}</span></div></sc-for>
+<p class="muted" style="margin: 10px 0 0">16 pillar-quarters per position. "Always INTACT" is what you'd score by never raising an alert. On PENN, Keystone's running status scores 69%.</p>
+</section>
+<figure class="panel pad" style="margin: 0; display: flex; flex-direction: column; gap: 12px">
+<figcaption class="h2" style="font-size: 18px">Alerts in one year across the 5 activist positions</figcaption>
+<div class="bar"><span style="font-size: 14px; color: var(--ink2)">Plain filing feed, one alert per filing</span><span class="row" style="flex-wrap: nowrap; border-left: 1px solid var(--line)"><span style="display: block; width: 88%; height: 14px; background: #8A909C; border-radius: 0 4px 4px 0"></span><b>317</b></span></div>
+<div class="bar"><span style="font-size: 14px; color: var(--ink2)">Same feed without News Corp's daily buyback notices</span><span class="row" style="flex-wrap: nowrap; border-left: 1px solid var(--line)"><span style="display: block; width: 20.3%; height: 14px; background: #8A909C; border-radius: 0 4px 4px 0"></span><b>73</b></span></div>
+<div class="bar"><span style="font-size: 14px; font-weight: 600">Keystone alert cards</span><span class="row" style="flex-wrap: nowrap; border-left: 1px solid var(--line)"><span style="display: block; width: 16.4%; height: 14px; background: var(--accent); border-radius: 0 4px 4px 0"></span><b>59</b></span></div>
+<p style="margin: 0; font-size: 14px; color: var(--ink2)">The 59 cards are 34 status changes and 25 requests for a human look. Fewer alerts does not yet mean cleaner ones: counted once per pillar per quarter, 19 of Keystone's 27 status changes did not match the jury, and 11 of those were moves into or back out of BROKEN.</p>
+</figure>
+<p class="muted" style="margin: 0">A position-quarter is one stock over one 3-month window. All 432 of Keystone's quotes were found word for word in the filing they cite. On Claude Opus it cost about $4.27 per position per year. The analyst makes every decision; this is not investment advice.</p>
+</sc-if>
+
+<sc-if value="{{v.help}}" hint-placeholder-val="{{false}}">
+<div class="top">
+<div><h1 class="h1">How Keystone works</h1><p class="sub">An analyst covering 30 or more names can't re-read every filing against the original reasons for owning each stock. A thesis can quietly break in a 10-Q and go unnoticed for months, and keyword alerts fire on every mention. Keystone reads each filing against each reason and points at the one sentence that matters.</p></div>
+<div class="row"><button type="button" class="btn primary" onClick="{{tourStart}}">Take the 1-minute tour</button><button type="button" class="btn" onClick="{{showIntro}}">Show the welcome again</button></div>
+</div>
+<section class="panel pad" aria-labelledby="fl-h" style="display: flex; flex-direction: column; gap: 14px">
+<h2 id="fl-h" class="h2">From your thesis to a card in your inbox</h2>
+<div class="flow"><sc-for list="{{flow}}" as="s" hint-placeholder-count="4"><div class="step"><span class="num">{{s.n}}</span><b>{{s.title}}</b><span style="font-size: 14px; color: var(--ink2)">{{s.text}}</span></div></sc-for></div>
+</section>
+<section class="panel pad" aria-labelledby="st-h" style="display: flex; flex-direction: column; gap: 14px">
+<h2 id="st-h" class="h2">What the three statuses mean</h2>
+<div class="legend"><sc-for list="{{statuses}}" as="s" hint-placeholder-count="3"><span style="{{s.style}}">{{s.name}}</span><span>{{s.text}}</span></sc-for></div>
+<p class="muted" style="margin: 0">If a filing says nothing new about a pillar, Keystone answers "no new evidence" and the status stays as it was. If the evidence conflicts, it answers "uncertain" and may ask you to take a look.</p>
+</section>
+<section class="panel pad" aria-labelledby="gl-h" style="display: flex; flex-direction: column; gap: 14px">
+<h2 id="gl-h" class="h2">Words you'll see</h2>
+<dl class="gl"><sc-for list="{{glossary}}" as="g" hint-placeholder-count="8"><dt>{{g.term}}</dt><dd>{{g.text}}</dd></sc-for></dl>
+</section>
+</sc-if>
+
+</main>
+
+<sc-if value="{{intro}}" hint-placeholder-val="{{false}}">
+<div class="scrim">
+<div class="dlg" role="dialog" aria-modal="true" aria-labelledby="wl-h">
+<div>
+<h2 id="wl-h" class="h1" style="font-size: 30px">Welcome to Keystone</h2>
+<p class="sub" style="font-size: 16px; margin-top: 8px">You own each stock for a few specific reasons. Keystone reads every filing the company sends the SEC and tells you when one of those reasons stops being true, quoting the sentence that shows it.</p>
+</div>
+<div class="flow"><sc-for list="{{flow}}" as="s" hint-placeholder-count="4"><div class="step"><span class="num">{{s.n}}</span><b>{{s.title}}</b><span style="font-size: 14px; color: var(--ink2)">{{s.text}}</span></div></sc-for></div>
+<div class="legend"><sc-for list="{{statuses}}" as="s" hint-placeholder-count="3"><span style="{{s.style}}">{{s.name}}</span><span>{{s.text}}</span></sc-for></div>
+<p class="muted" style="margin: 0">This demo replays six positions over their real SEC filings, as if you had been watching live: a Costco thesis we wrote, and five public activist theses from Starboard Value, Elliott and Greenlight Capital. Nothing here is investment advice.</p>
+<div class="row">
+<button type="button" class="btn primary" onClick="{{tourStart}}">Take the 1-minute tour</button>
+<button type="button" class="btn" onClick="{{closeIntro}}">Explore on my own</button>
+<span class="muted" style="margin-left: auto">You can reopen this from How it works.</span>
+</div>
+</div>
+</div>
+</sc-if>
+</div>
+</template>
+<script>
+// Minimal runtime for this page: renders the <template id="tpl"> markup from Component.renderVals().
+// Supports {{path}} holes in text and attributes, <sc-for list as>, <sc-if value>, onClick / onChange
+// handlers and the value property. Each state change re-renders the page and keeps focus and scroll.
+const HOLE = /\{\{\s*([\w.$]+)\s*\}\}/g;
+let app = null;
+class DCLogic {
+  constructor(props) { this.props = props || {}; this.state = {}; }
+  setState(patch) { Object.assign(this.state, typeof patch === 'function' ? patch(this.state) : patch); schedule(); }
+  forceUpdate() { schedule(); }
+}
+let queued = false;
+let lastView = null;
+function schedule() { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; render(); }); } }
+function lookup(path, scope) {
+  if (path === 'true') return true;
+  if (path === 'false') return false;
+  if (/^-?\d+(\.\d+)?$/.test(path)) return +path;
+  return path.split('.').reduce((v, k) => (v == null ? undefined : v[k]), scope);
+}
+function fill(text, scope) {
+  const whole = text.match(/^\{\{\s*([\w.$]+)\s*\}\}$/);
+  if (whole) return lookup(whole[1], scope);
+  return text.replace(HOLE, (_, p) => { const v = lookup(p, scope); return v == null ? '' : String(v); });
+}
+function build(node, scope, out, key) {
+  if (node.nodeType === 3) { out.appendChild(document.createTextNode(fill(node.nodeValue, scope))); return; }
+  if (node.nodeType !== 1) return;
+  const tag = node.localName;
+  if (tag === 'sc-if') {
+    if (fill(node.getAttribute('value'), scope)) node.childNodes.forEach((c, i) => build(c, scope, out, key + '.' + i));
+    return;
+  }
+  if (tag === 'sc-for') {
+    const list = fill(node.getAttribute('list'), scope) || [];
+    const as = node.getAttribute('as');
+    list.forEach((item, n) => {
+      const inner = Object.assign(Object.create(scope), { [as]: item, $index: n });
+      node.childNodes.forEach((c, i) => build(c, inner, out, key + '[' + n + '].' + i));
+    });
+    return;
+  }
+  const el = node.cloneNode(false);
+  el.setAttribute('data-k', key);
+  for (const { name, value } of Array.from(node.attributes)) {
+    if (!value.includes('{{') && !name.startsWith('on')) continue;
+    if (name.startsWith('hint-')) { el.removeAttribute(name); continue; }
+    const v = fill(value, scope);
+    if (name === 'onclick' || name === 'onchange') {
+      el.removeAttribute(name);
+      if (typeof v === 'function') el.addEventListener(name === 'onclick' ? 'click' : 'input', v);
+    } else if (name === 'value') {
+      el.removeAttribute('value');
+      el.value = v == null ? '' : v;
+    } else {
+      el.setAttribute(name, v == null ? '' : String(v));
+    }
+  }
+  node.childNodes.forEach((c, i) => build(c, scope, el, key + '.' + i));
+  out.appendChild(el);
+}
+function render() {
+  const root = document.getElementById('app');
+  const active = document.activeElement && document.activeElement.getAttribute && document.activeElement.getAttribute('data-k');
+  const sel = active && 'selectionStart' in document.activeElement ? [document.activeElement.selectionStart, document.activeElement.selectionEnd] : null;
+  const scrolled = Array.from(root.querySelectorAll('[data-k]')).filter((e) => e.scrollTop).map((e) => [e.getAttribute('data-k'), e.scrollTop]);
+  const tpl = document.getElementById('tpl').content;
+  const frag = document.createDocumentFragment();
+  tpl.childNodes.forEach((c, i) => build(c, app.renderVals(), frag, String(i)));
+  root.replaceChildren(frag);
+  if (app.state.view !== lastView) { if (lastView !== null) window.scrollTo(0, 0); lastView = app.state.view; }
+  for (const [k, top] of scrolled) { const e = root.querySelector('[data-k="' + k + '"]'); if (e) e.scrollTop = top; }
+  if (active) {
+    const e = root.querySelector('[data-k="' + active + '"]');
+    if (e) { e.focus({ preventScroll: true }); if (sel && e.setSelectionRange) { try { e.setSelectionRange(sel[0], sel[1]); } catch (err) {} } }
+  }
+}
+
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.data = __BOOK__;
+    this.thesis = __THESIS__;
+    let seen = false;
+    try { seen = !!localStorage.getItem('keystone-welcome-seen'); } catch (e) {}
+    this.state = { view: 'inbox', filter: 'ALL', alert: null, pos: 'COST', picked: {}, feedback: {}, done: {}, intro: !seen, tour: -1,
+      add: { step: 'write', ticker: 'COST', date: '2023-03-15', text: this.thesis, edits: {}, decide: {} }, renew: {} };
+  }
+  markSeen() { try { localStorage.setItem('keystone-welcome-seen', '1'); } catch (e) {} }
+  renderVals() {
+    const S = this.state, DATA = this.data;
+    const MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const fmt = (d) => +d.slice(8, 10) + ' ' + MN[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4);
+    const mon = (d) => MN[+d.slice(5, 7) - 1] + ' ' + d.slice(0, 4);
+    const tone = { INTACT: ['--okBg', '--ok'], WEAKENING: ['--wkBg', '--wk'], BROKEN: ['--brBg', '--br'] };
+    const badge = (s) => 'display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; letter-spacing: 0.03em; white-space: nowrap; background: var(' + tone[s][0] + '); color: var(' + tone[s][1] + ')';
+    const plainBadge = 'display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--accentBg); color: var(--accent)';
+    const chip = (s) => badge(s).replace('12px', '13px').replace('3px 10px', '6px 12px');
+    const pillChip = (on) => 'min-height: 36px; padding: 0 14px; border-radius: 999px; cursor: pointer; font-size: 14px; font-weight: 500; white-space: nowrap; ' + (on ? 'background: var(--accent); color: #FFFFFF; border: 1px solid var(--accent)' : 'background: var(--panel); color: var(--ink); border: 1px solid var(--line)');
+    const NAMES = {
+      COST: { P1: 'Renewal rates', P2: 'Executive share', P3: 'Fee increase', P4: 'Store growth', P5: 'Comparable sales' },
+      FTRE: { P1: 'EBITDA margin', P2: 'Cost program', P3: 'Revenue base', P4: 'CEO in charge' },
+      ETSY: { P1: 'Top-line growth', P2: 'Profit growth', P3: 'Customer experience', P4: 'Elliott partnership' },
+      PENN: { P1: 'Casino cash flow', P2: 'ESPN BET share', P3: 'Interactive turns profitable', P4: 'ESPN partnership' },
+      NWSA: { P1: 'Real estate separation', P2: 'Dow Jones growth', P3: 'REA stake', P4: 'Non-REA earnings' },
+      GDDY: { P1: 'Revenue growth', P2: 'Margin expansion', P3: 'Growth plus margin target', P4: 'Shareholder returns' },
+    };
+    const TITLES = { COST: 'Costco: the membership model keeps compounding' };
+    const COST_WHY = {
+      P1: 'Rated INTACT on 8 filings and found nothing new in 2 others. No status change in the window.',
+      P2: 'Rated INTACT on 4 filings and found nothing new in 4 others. No status change in the window.',
+      P3: 'None of the 16 filings said anything about a fee increase, so all 9 assessments found no new evidence. INTACT here is the starting status, not a confirmation.',
+      P4: 'The June 2023 10-Q showed about 23 net openings for the year, under the 25 to 30 range. By March 2024 the planned pace was back in range (about 28 net), but only 2 of the 13 net additions that fiscal year were outside the US, so the pillar stays WEAKENING.',
+      P5: 'In May 2023 comparable sales excluding gas and currency grew 3.5% for the quarter, below mid single digits, while the year to date was still 5.8%. By March 2024 they were back to 5.8% for the quarter and 4.8% for the year to date.',
+    };
+    const UNTESTABLE = { COST: ['Valuation is rich at over 35x earnings.', "The market will keep paying a premium for Costco's predictability.", '20% upside over two years.', 'Profit comes mostly from membership fees rather than merchandise margin (a framing claim, not a pillar).'] };
+    const AGREE = { ETSY: ['81%', '62%', '38%'], FTRE: ['69%', '38%', '31%'], GDDY: ['75%', '6%', '62%'], NWSA: ['81%', '25%', '75%'], PENN: ['56%', '12%', '38%'] };
+    const byTicker = Object.fromEntries(DATA.map((p) => [p.ticker, p]));
+    const pillarOf = (t, id) => byTicker[t].pillars.find((p) => p.id === id);
+
+    // every card in the book, newest first
+    const ALL = DATA.flatMap((p) => p.alerts.map((a) => ({ ...a, ticker: p.ticker, company: p.company }))).sort((x, y) => (y.date + y.key).localeCompare(x.date + x.key));
+    const openAlert = (a) => () => this.setState({ view: 'inbox', alert: a.key, filter: S.filter === 'ALL' || S.filter === a.ticker ? S.filter : a.ticker, tour: -1 });
+    const toPos = (t, extra) => () => this.setState({ view: 'position', pos: t, ...(extra || {}) });
+
+    const TOUR = [
+      { view: 'inbox', set: { filter: 'COST', alert: (ALL.find((a) => a.ticker === 'COST' && a.form === '10-Q') || {}).key }, title: 'Your inbox: one card per change', text: 'Each card names the pillar that moved, quotes the sentence in the filing that moved it, and says what to do next. This one comes from a 13,317-word Costco 10-Q. Use the chips to see other positions, click a card on the left to open it, and tell Keystone whether it got the call right.' },
+      { view: 'position', set: { pos: 'FTRE' }, title: 'One position: every filing, every pillar', text: 'Each box in the calendar is a filing Fortrea sent the SEC. The dots show how many of the 4 pillars it was read against; blue boxes raised a card and open it. Below, click a pillar to see what would prove it right or wrong and how its status moved. Switch positions with the chips at the top.' },
+      { view: 'book', set: {}, title: 'Your book at a glance', text: 'Every position you cover, with a bar showing how many pillars are broken (red), weakening (amber) or intact (green) at the end of its year. Start with the red.' },
+      { view: 'review', set: { pos: 'COST' }, title: 'Before your quarterly review', text: 'Instead of re-reading every filing, read what changed in each quarter. Two of Costco\'s four quarters had nothing to act on. Click a change to open its card.' },
+      { view: 'record', set: {}, title: 'How far to trust it', text: 'Keystone was tested on the five activist theses against a keyword-alert rule. These numbers are agreement with an AI jury, not with a human analyst, so treat each card as a pointer to read the filing, not a verdict.' },
+    ];
+    const tourGo = (i) => () => { if (i < 0 || i >= TOUR.length) { this.setState({ tour: -1, view: 'inbox' }); } else { this.setState({ tour: i, view: TOUR[i].view, intro: false, ...TOUR[i].set }); } };
+    const t = S.tour;
+    const ts = t >= 0 ? { ...TOUR[t], n: t + 1, hasBack: t > 0, nextLabel: t === TOUR.length - 1 ? 'Finish' : 'Next' } : { n: 0, title: '', text: '', hasBack: false, nextLabel: 'Next' };
+
+    // inbox
+    const unread = ALL.filter((a) => !S.done[a.key]).length;
+    const filters = [['ALL', 'All', ALL.length], ...DATA.map((p) => [p.ticker, p.ticker, p.alerts.length])].map(([id, label, count]) => ({
+      label, count, on: S.filter === id, style: pillChip(S.filter === id),
+      go: () => this.setState({ filter: id, alert: null }) }));
+    const shown = ALL.filter((a) => S.filter === 'ALL' || a.ticker === S.filter);
+    const selKey = shown.some((a) => a.key === S.alert) ? S.alert : (shown[0] || {}).key;
+    const btnOn = 'background: var(--accent); color: #FFFFFF; border-color: var(--accent)';
+    const card = (a) => {
+      const selected = a.key === selKey, done = !!S.done[a.key], f = S.feedback[a.key], pl = pillarOf(a.ticker, a.pillar);
+      const isReview = a.kind === 'review';
+      const set = (v) => () => this.setState({ feedback: { ...S.feedback, [a.key]: f === v ? undefined : v } });
+      return { ...a, pname: NAMES[a.ticker][a.pillar], statement: pl.statement, breaks: pl.breaks, confirms: pl.confirms, selected, done,
+        dateF: fmt(a.date), fromL: isReview ? 'Review' : a.from, arrow: isReview ? '·' : '→',
+        fromStyle: isReview ? plainBadge : badge(a.from), toStyle: badge(a.to),
+        kindText: isReview ? 'Keystone asks for a human look; the status stays ' + a.to : 'Status change',
+        quoteLabel: isReview ? 'What Keystone wants you to check' : 'The sentence that moved the pillar',
+        state: done ? 'Reviewed' : 'New',
+        itemStyle: 'display: block; width: 100%; text-align: left; cursor: pointer; border-radius: 12px; padding: 12px 14px; background: ' + (selected ? 'var(--accentBg)' : 'var(--panel)') + '; border: ' + (selected ? '2px solid var(--accent)' : '1px solid var(--line)') + '; opacity: ' + (done && !selected ? '0.7' : '1'),
+        open: () => this.setState({ alert: a.key }),
+        agreed: f === 'agree', disagreed: f === 'disagree',
+        agreeStyle: f === 'agree' ? btnOn : '', disagreeStyle: f === 'disagree' ? btnOn : '',
+        feedbackText: f ? 'Saved: you ' + f + 'd with this card. Your feedback is kept with the card.' : 'Was this call right? Your answer is kept with the card.',
+        agree: set('agree'), disagree: set('disagree'),
+        doneLabel: done ? 'Reviewed ✓' : 'Mark reviewed',
+        toggleDone: () => this.setState({ done: { ...S.done, [a.key]: !done } }),
+        toPillar: toPos(a.ticker, { picked: { ...S.picked, [a.ticker]: a.pillar } }) };
+    };
+    const alerts = shown.map(card);
+    const sa = alerts.find((a) => a.selected) || card(ALL[0]);
+
+    const NAV = [['inbox', 'Inbox', unread], ['book', 'Book', ''], ['position', 'Positions', ''], ['add', 'New position', ''], ['review', 'Quarterly review', ''], ['renew', 'Year-end review', ''], ['record', 'Track record', ''], ['help', 'How it works', '']];
+    const nav = NAV.map(([id, label, count]) => {
+      const on = S.view === id;
+      return { label, count, current: on ? 'page' : 'false', go: () => this.setState({ view: id, tour: -1 }),
+        style: 'display: flex; justify-content: space-between; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; border: 0; border-radius: 8px; cursor: pointer; white-space: nowrap; text-align: left; font-weight: 500; color: ' + (on ? '#FFFFFF' : '#B9BDC6') + '; background: ' + (on ? 'rgba(138,162,255,0.18)' : 'transparent'),
+        countStyle: count ? 'min-width: 22px; padding: 1px 7px; border-radius: 999px; background: #8AA2FF; color: #0A0C0F; font-size: 12px; font-weight: 600; text-align: center' : 'display: none' };
+    });
+
+    // position
+    const pos = byTicker[S.pos] || DATA[0];
+    const posChips = DATA.map((p) => ({ label: p.company, on: p.ticker === pos.ticker, style: pillChip(p.ticker === pos.ticker), go: () => this.setState({ pos: p.ticker }) }));
+    const firstMoved = (pos.pillars.find((p) => p.status !== 'INTACT') || pos.pillars[0]).id;
+    const pickedId = S.picked[pos.ticker] || firstMoved;
+    const pillars = pos.pillars.map((p) => {
+      const selected = p.id === pickedId;
+      const hist = [{ date: fmt(pos.start), text: 'Approved as INTACT' }, ...p.history.map((h) => ({ date: fmt(h.date), text: h.from + ' → ' + h.to + ' (' + h.form + ')' }))];
+      const why = pos.ticker === 'COST' ? COST_WHY[p.id] : 'Read against ' + p.checks + ' filings: rated on ' + p.rated + ', no new evidence in ' + p.nne + '. ' + (p.history.length ? p.history.length + ' status change' + (p.history.length > 1 ? 's' : '') + ' over the year.' : 'No status change over the year.');
+      return { ...p, name: NAMES[pos.ticker][p.id], short: p.statement.length > 110 ? p.statement.slice(0, 107).replace(/\s+\S*$/, '') + '…' : p.statement,
+        selected, hist, why, badgeStyle: badge(p.status),
+        cardStyle: 'display: block; width: 100%; text-align: left; cursor: pointer; background: var(--panel); border-radius: 12px; padding: 12px 14px; min-height: 44px; border: ' + (selected ? '2px solid var(--accent)' : '1px solid var(--line)'),
+        pick: () => this.setState({ picked: { ...S.picked, [pos.ticker]: p.id } }) };
+    });
+    const sel = pillars.find((p) => p.selected) || pillars[0];
+    const nPill = pos.pillars.length;
+    const months = [];
+    for (let y = +pos.start.slice(0, 4), m = +pos.start.slice(5, 7) - 1; (y + '-' + String(m + 1).padStart(2, '0')) <= pos.end.slice(0, 7); m === 11 ? (m = 0, y++) : m++) {
+      const key = y + '-' + String(m + 1).padStart(2, '0');
+      const inMonth = pos.filings.filter((f) => f[0].startsWith(key));
+      const busy = inMonth.length > 6;
+      const keep = busy ? inMonth.filter((f) => f[3].length || /^10-[KQ]/.test(f[1])) : inMonth;
+      const filings = keep.map(([d, form, n, keys]) => {
+        const a = keys.length ? ALL.find((x) => x.key === keys[0]) : null;
+        return { form, day: String(+d.slice(8)), quiet: !a, alert: !!a, open: a ? openAlert(a) : () => {},
+          title: form + ' filed ' + fmt(d) + ': read against ' + n + ' of ' + nPill + ' pillars' + (a ? '; raised ' + keys.length + ' card' + (keys.length > 1 ? 's' : '') : '; no card'),
+          style: 'display: block; width: 100%; text-align: left; padding: 6px 7px; border-radius: 8px; font-size: 13px; border: 0; ' + (a ? 'cursor: pointer; background: var(--accent); color: #FFFFFF' : 'cursor: default; background: var(--quote); color: var(--ink)'),
+          dots: Array.from({ length: nPill }, (_, k) => 'width: 6px; height: 6px; border-radius: 50%; background: ' + (k < n ? (a ? '#FFFFFF' : 'var(--mute)') : 'transparent') + '; border: 1px solid ' + (a ? '#FFFFFF' : 'var(--mute)')) };
+      });
+      months.push({ name: MN[m] + (months.length === 0 || m === 0 ? ' ' + y : ''), filings, more: inMonth.length - keep.length, hasMore: inMonth.length > keep.length });
+    }
+    const nIntact = pos.pillars.filter((p) => p.status === 'INTACT').length;
+    const P = { startF: fmt(pos.start), ticker: pos.ticker, company: pos.company, source: pos.source, window: fmt(pos.start) + ' to ' + fmt(pos.end),
+      title: TITLES[pos.ticker] || pos.company, pillars, months,
+      untestable: UNTESTABLE[pos.ticker] || [], hasUntestable: !!UNTESTABLE[pos.ticker],
+      stats: [{ v: nIntact + ' of ' + nPill, l: 'pillars intact' }, { v: String(pos.alerts.length), l: 'alert cards' }, { v: String(pos.filings.length), l: 'filings read' },
+        ...(AGREE[pos.ticker] ? [{ v: AGREE[pos.ticker][0], l: 'agreed with the AI jury' }] : [])] };
+
+    // quarterly review
+    const forms = (list) => {
+      const c = {};
+      list.forEach((f) => { c[f] = (c[f] || 0) + 1; });
+      const parts = Object.entries(c).sort((a, b) => b[1] - a[1]).map(([f, n]) => n + ' ' + f + (n > 1 ? 's' : ''));
+      return list.length + ' filing' + (list.length === 1 ? '' : 's') + (parts.length ? ': ' + parts.join(', ') : '');
+    };
+    const qs = pos.quarters.map((q) => {
+      const inQ = ALL.filter((a) => a.ticker === pos.ticker && a.date >= q.start && a.date < q.end).reverse();
+      const changes = inQ.length ? inQ.map((a) => ({ link: true, plain: false, open: openAlert(a),
+        text: a.pillar + ' ' + NAMES[pos.ticker][a.pillar] + ': ' + (a.kind === 'review' ? 'review request (' + a.to + ')' : a.from + ' → ' + a.to) }))
+        : [{ link: false, plain: true, text: 'Nothing changed. No card.', open: () => {} }];
+      const endIncl = new Date(Date.parse(q.end) - 864e5).toISOString().slice(0, 10);
+      return { name: q.name, dates: fmt(q.start) + ' to ' + fmt(endIncl), read: forms(q.forms), changes, quiet: !inQ.length };
+    });
+    const quietN = qs.filter((q) => q.quiet).length;
+    const R = { quarters: qs, filings: pos.filings.length, cards: pos.alerts.length,
+      summary: quietN ? (quietN === 1 ? 'One' : ['', '', 'Two', 'Three', 'All four'][quietN]) + ' of the four reviews had nothing to act on.' : 'Every quarter brought at least one card.' };
+
+    // book
+    const SEG = { b: '#C23A52', w: '#E0A23A', i: '#4E9E84' };
+    const tot = { b: 0, w: 0, i: 0 };
+    const book = DATA.map((p) => {
+      const c = { b: 0, w: 0, i: 0 };
+      p.pillars.forEach((x) => { c[x.status[0].toLowerCase()]++; });
+      Object.keys(c).forEach((k) => { tot[k] += c[k]; });
+      const n = p.pillars.length;
+      const segs = ['b', 'w', 'i'].filter((k) => c[k]).map((k) => ({ style: 'display: block; height: 10px; border-radius: 2px; flex: 0 0 calc(' + (100 * c[k] / n) + '% - 2px); background: ' + SEG[k] }));
+      const parts = [[c.b, 'broken'], [c.w, 'weakening'], [c.i, 'intact']].filter((x) => x[0]).map((x) => x[0] + ' ' + x[1]);
+      const review = p.alerts.filter((a) => a.review).length;
+      const last = p.alerts.length ? p.alerts.map((a) => a.date).sort().pop() : '';
+      return { ticker: p.ticker, company: p.company, source: p.ticker === 'COST' ? 'our demo thesis' : p.source.replace(/, \d.*$/, ''),
+        window: mon(p.start) + ' to ' + mon(p.end), segs, healthText: parts.join(' · '), cards: p.alerts.length, filings: p.filings.length,
+        reviewText: review ? review + ' flagged for review' : 'none flagged', last: last ? fmt(last) : 'none', go: toPos(p.ticker), sortKey: -(c.b * 100 + c.w * 10) };
+    }).sort((x, y) => x.sortKey - y.sortKey);
+    const perPos = ['ETSY', 'FTRE', 'GDDY', 'NWSA', 'PENN'].map((k) => ({ name: byTicker[k].company, agent: AGREE[k][0], kw: AGREE[k][1], flat: AGREE[k][2] }));
+
+
+    // new position (replays the proposal Keystone made for the Costco demo thesis)
+    const AD = S.add;
+    const setAdd = (patch) => this.setState({ add: { ...this.state.add, ...patch } });
+    const val = (e) => (e && e.target ? e.target.value : '');
+    const SOURCES = { P1: ['10-Q MD&A', '10-K Item 7 MD&A', '8-K Item 2.02'], P2: ['10-Q MD&A', '10-K Item 7 MD&A', '8-K Item 2.02'],
+      P3: ['8-K Item 7.01', '8-K Item 8.01', '8-K Item 2.02', '10-Q MD&A', '10-K Item 7 MD&A'], P4: ['10-K Item 1 Business', '10-K Item 2 Properties', '10-Q MD&A', '8-K Item 2.02'],
+      P5: ['10-Q MD&A', '10-K Item 7 MD&A', '8-K Item 2.02'] };
+    const proposal = byTicker.COST.pillars;
+    const aPillars = proposal.map((p) => {
+      const e = AD.edits[p.id] || {}, d = AD.decide[p.id];
+      const cur = { statement: e.statement ?? p.statement, confirms: e.confirms ?? p.confirms, breaks: e.breaks ?? p.breaks };
+      const edited = cur.statement !== p.statement || cur.confirms !== p.confirms || cur.breaks !== p.breaks;
+      const edit = (field) => (ev) => { const v = val(ev); setAdd({ edits: { ...this.state.add.edits, [p.id]: { ...(this.state.add.edits[p.id] || {}), [field]: v } } }); };
+      const decide = (v) => () => setAdd({ decide: { ...this.state.add.decide, [p.id]: d === v ? undefined : v } });
+      const label = d === 'approve' ? (edited ? 'Approved, edited' : 'Approved') : d === 'reject' ? 'Rejected' : (edited ? 'Edited, not yet approved' : 'Proposed');
+      return { id: p.id, name: NAMES.COST[p.id], ...cur, sources: SOURCES[p.id], approved: d === 'approve', rejected: d === 'reject',
+        stateLabel: label, stateStyle: d === 'approve' ? badge('INTACT') : d === 'reject' ? badge('BROKEN') : plainBadge,
+        approveStyle: d === 'approve' ? btnOn : '', rejectStyle: d === 'reject' ? btnOn : '',
+        setStatement: edit('statement'), setConfirms: edit('confirms'), setBreaks: edit('breaks'),
+        approve: decide('approve'), reject: decide('reject') };
+    });
+    const nApproved = aPillars.filter((p) => p.approved).length, nDecided = aPillars.filter((p) => p.approved || p.rejected).length;
+    const stepIdx = { write: 0, approve: 1, done: 2 }[AD.step];
+    const A = { write: AD.step === 'write', approve: AD.step === 'approve', done: AD.step === 'done',
+      ticker: AD.ticker, date: AD.date, text: AD.text, changed: AD.text.trim() !== this.thesis.trim() || AD.ticker !== 'COST',
+      steps: ['1. Write the thesis', '2. Approve pillars', '3. Monitor'].map((label, i) => ({ label, style: 'padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 600; ' + (i === stepIdx ? 'background: var(--accent); color: #FFFFFF' : i < stepIdx ? 'background: var(--accentBg); color: var(--accent)' : 'background: var(--quote); color: var(--mute)') })),
+      setTicker: (e) => setAdd({ ticker: val(e).toUpperCase() }), setDate: (e) => setAdd({ date: val(e) }), setText: (e) => setAdd({ text: val(e) }),
+      reset: () => setAdd({ text: this.thesis, ticker: 'COST', date: '2023-03-15' }),
+      propose: () => setAdd({ step: 'approve' }), back: () => setAdd({ step: 'write' }),
+      pillars: aPillars, n: aPillars.length, untestable: UNTESTABLE.COST, nApproved,
+      tally: nApproved + ' approved, ' + (nDecided - nApproved) + ' rejected, ' + (aPillars.length - nDecided) + ' still to decide',
+      startLabel: nApproved ? 'Start monitoring ' + nApproved + ' pillar' + (nApproved > 1 ? 's' : '') : 'Approve at least one pillar',
+      startStyle: nApproved ? '' : 'opacity: .5; cursor: not-allowed',
+      start: () => { if (nApproved) setAdd({ step: 'done' }); },
+      openPos: () => this.setState({ view: 'position', pos: 'COST' }),
+      restart: () => this.setState({ add: { step: 'write', ticker: 'COST', date: '2023-03-15', text: this.thesis, edits: {}, decide: {} } }) };
+
+    // year-end review (design for the next version; nothing is saved)
+    const RN = S.renew[pos.ticker] || { choice: {}, draft: {}, added: [], started: false };
+    const setRn = (patch) => this.setState({ renew: { ...this.state.renew, [pos.ticker]: { ...RN, ...patch } } });
+    const yPillars = pos.pillars.map((p) => {
+      const mine = pos.alerts.filter((a) => a.pillar === p.id);
+      const last = mine[mine.length - 1];
+      let sug = 'keep', why = 'It held all year. Keep watching it as written.';
+      if (p.status === 'BROKEN') { sug = 'retire'; why = 'This reason no longer holds. Retire it, or rewrite it if your view has changed. A broken pillar is also a reason to revisit the position itself.'; }
+      else if (p.status === 'WEAKENING') { sug = 'rewrite'; why = 'The evidence points the wrong way. Check whether the target still makes sense, then rewrite it or keep it as is.'; }
+      else if (!p.rated) { sug = 'rewrite'; why = 'No filing spoke to it all year, so Keystone can\'t tell whether it holds. Rewrite it so a filing can check it, or track it yourself.'; }
+      else if (p.history.length) { why = 'It moved during the year but ended it holding. Keep it.'; }
+      const choice = RN.choice[p.id];
+      const path = [{ s: 'INTACT' }, ...p.history.map((h) => ({ s: h.to }))].map((x, i, arr) => ({ label: x.s, style: badge(x.s), arrow: i < arr.length - 1 ? '→' : '' }));
+      const choices = [['keep', 'Keep'], ['rewrite', 'Rewrite'], ['retire', 'Retire']].map(([id, label]) => ({ label: label + (id === sug ? ' (suggested)' : ''), on: choice === id,
+        style: choice === id ? btnOn : (id === sug ? 'border-color: var(--accent)' : ''),
+        pick: () => setRn({ choice: { ...RN.choice, [p.id]: choice === id ? undefined : id }, started: false }) }));
+      return { id: p.id, name: NAMES[pos.ticker][p.id], statement: p.statement, path,
+        yearText: mine.length + ' card' + (mine.length === 1 ? '' : 's') + ' · rated on ' + p.rated + ' filing' + (p.rated === 1 ? '' : 's') + ', no new evidence in ' + p.nne,
+        evLabel: last ? 'Latest evidence' : 'Evidence', hasQuote: !!last, noQuote: !last,
+        quote: last ? last.quotes[0] : '', quoteSrc: last ? last.form + ' filed ' + fmt(last.date) + ', ' + last.loc : '',
+        suggestLabel: { keep: 'keep', rewrite: 'rewrite', retire: 'retire' }[sug], suggestWhy: why, choices,
+        rewriting: choice === 'rewrite', draft: RN.draft[p.id] ?? p.statement,
+        setDraft: (e) => { const v = val(e); setRn({ draft: { ...RN.draft, [p.id]: v } }); },
+        rowStyle: choice === 'retire' ? 'opacity: .6' : '' };
+    });
+    const added = RN.added.map((text, i) => ({ n: String(i + 1), text,
+      setText: (e) => { const v = val(e); const next = RN.added.slice(); next[i] = v; setRn({ added: next }); },
+      remove: () => setRn({ added: RN.added.filter((_, j) => j !== i) }) }));
+    const cnt = (k) => yPillars.filter((p) => RN.choice[p.id] === k).length;
+    const undecided = yPillars.length - cnt('keep') - cnt('rewrite') - cnt('retire');
+    const nNew = RN.added.filter((x) => x.trim()).length;
+    const y2 = cnt('keep') + cnt('rewrite') + nNew;
+    const Y = { pillars: yPillars, added, add: () => setRn({ added: [...RN.added, ''], started: false }),
+      tally: undecided ? undecided + ' pillar' + (undecided > 1 ? 's' : '') + ' still to decide' : 'Year 2: ' + cnt('keep') + ' kept, ' + cnt('rewrite') + ' rewritten, ' + nNew + ' new, ' + cnt('retire') + ' retired',
+      startStyle: undecided || !y2 ? 'opacity: .5; cursor: not-allowed' : '',
+      start: () => { if (!undecided && y2) setRn({ started: true }); },
+      started: !!RN.started,
+      startedText: 'Keystone would monitor ' + y2 + ' pillar' + (y2 === 1 ? '' : 's') + ' from ' + fmt(pos.end) + '. Rewritten and new pillars start a new version at INTACT; retired pillars keep their year 1 history but get no more cards. This is a design preview, so nothing was saved.' };
+
+    const flow = [
+      { n: '1', title: 'Your thesis', text: 'You write down why you own the stock.' },
+      { n: '2', title: 'Pillars', text: 'Keystone splits it into 3 to 5 claims a filing can check, and writes down what would prove each one right or wrong. You approve or edit them.' },
+      { n: '3', title: 'Every filing', text: 'Each new 10-K, 10-Q and 8-K is read against the pillars it touches.' },
+      { n: '4', title: 'A card, only when it matters', text: 'You hear from Keystone only when a pillar changes status or needs a human look.' },
+    ];
+    const statuses = [
+      { name: 'INTACT', text: 'The filing shows the pillar holding up. Every pillar starts here.' },
+      { name: 'WEAKENING', text: 'The filing points the wrong way, but not far enough to call the pillar broken.' },
+      { name: 'BROKEN', text: 'The filing shows what you said would prove the pillar wrong. That reason for owning the stock no longer holds.' },
+    ].map((s) => ({ ...s, style: badge(s.name) }));
+    const glossary = [
+      { term: 'Thesis', text: 'Your written reasons for owning a stock.' },
+      { term: 'Pillar', text: 'One reason for owning the stock, written so a filing can check it, such as "about 25 to 30 net new warehouses a year". Each one says what would prove it right and what would prove it wrong.' },
+      { term: 'Alert card', text: 'What Keystone sends you. It appears only when a pillar changes status, or when Keystone wants a person to look (a review request).' },
+      { term: 'Review request', text: 'A card that leaves the status as it is but asks you to read the cited section, for example because a BROKEN call deserves a second pair of eyes.' },
+      { term: '10-K, 10-Q, 8-K', text: 'Filings US companies send the SEC: the annual report, the quarterly report, and a notice of a major event such as earnings. 8-K/A is an amended 8-K.' },
+      { term: 'Quote check', text: 'Every quote on a card is matched word for word against the filing before you see it. A quote with | in it is a row from a table.' },
+      { term: 'Point in time', text: 'When Keystone reads a filing it sees only what was public on that date, so a replay works the way it would have live.' },
+      { term: 'Confidence', text: 'High only when a quote states the fact directly; otherwise medium or low.' },
+      { term: 'Pillar-quarter', text: 'One pillar over one 3-month window. The track record counts results this way.' },
+      { term: 'AI jury', text: 'Three Claude Sonnet judges that labelled the five activist theses. No person checked their labels.' },
+    ];
+
+    const v = { inbox: S.view === 'inbox', book: S.view === 'book', position: S.view === 'position', review: S.view === 'review', record: S.view === 'record', help: S.view === 'help', add: S.view === 'add', renew: S.view === 'renew' };
+    return { v, A, Y, nav, unread, filters, alerts, sa, posChips, P, sel, R, book, tot, perPos,
+      intro: S.intro, touring: t >= 0, ts, flow, statuses, glossary,
+      tourStart: () => { this.markSeen(); tourGo(0)(); }, tourNext: tourGo(t + 1), tourBack: tourGo(t - 1),
+      tourEnd: () => this.setState({ tour: -1 }),
+      closeIntro: () => { this.markSeen(); this.setState({ intro: false }); },
+      showIntro: () => this.setState({ intro: true }),
+      chipBr: chip('BROKEN'), chipWk: chip('WEAKENING'), chipOk: chip('INTACT') };
+  }
+}
+app = new Component({});
+render();
+</script>
+</body>
+</html>

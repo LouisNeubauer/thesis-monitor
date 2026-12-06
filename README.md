@@ -22,6 +22,8 @@ each new filing, in date order:
 - Code checks every quote word for word against the filing, and a status moves only on a verified quote. A card goes out only when a status changes or a rating needs a human look.
 - Filings and state live in SQLite; the analyst works in a Streamlit app.
 
+To see what the analyst sees without installing anything, open [`docs/demo/keystone.html`](docs/demo/keystone.html) in a browser (download it first; GitHub shows the source). It is a clickable interface built from our runs: an inbox of all 62 alert cards, the six positions with every filing and pillar, a quarterly and year-end review, and the track record.
+
 ## Results
 
 We replayed 5 third-party theses over the 12 months of filings after each (318 filings) against a keyword-alert rule.
