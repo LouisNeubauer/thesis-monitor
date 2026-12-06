@@ -1,12 +1,12 @@
-# Thesis Monitor
+# Keystone (package: thesis_monitor)
 Spec: docs/spec.md. Follow its signatures and schemas exactly.
 
-## Ownership
-- Workstream A (Louis): config, edgar_client, filings, parser, retrieval, verify, eval/, tests/, scripts/ingest.py
-- Workstream B (Nicolas): llm, prompts, decompose, route, tools, assess, state, monitor, app/, scripts/decompose_all.py
+## Code layout
+- Workstream A, data layer and evaluation: config, edgar_client, filings, parser, retrieval, verify, eval/, tests/, scripts/ingest.py
+- Workstream B, agent and app: llm, prompts, decompose, route, tools, assess, state, monitor, app/, scripts/decompose_all.py
 - Shared: schemas.py, db.py, requirements.txt, README.md. Do not edit these unless the user explicitly asks.
-Only edit files in the current user's workstream. If a change is needed in the other
-workstream, stop and describe it instead of making it.
+Keep each change inside one workstream where possible. If a change is needed in the other
+workstream, describe it in the pull request.
 
 ## Rules
 - Never commit .env, data/, or *.db.
@@ -16,7 +16,7 @@ workstream, stop and describe it instead of making it.
 
 ## Git
 - Never commit or push to main. Before starting work: git checkout main && git pull,
-  then create a branch named a/<task> (Louis) or b/<task> (Nicolas).
+  then create a branch named a/<task> (workstream A) or b/<task> (workstream B).
 - Never change function signatures in schemas.py, db.py, or the stubs from docs/spec.md.
   If one seems wrong, stop and explain why.
 - Before committing, show the user `git status` and `git diff --stat` and wait for approval.

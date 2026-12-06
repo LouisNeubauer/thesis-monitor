@@ -42,7 +42,7 @@ def get_section(conn, sid, as_of):
     return s
 
 
-def verify_assessment(conn, a):  # stand-in for Louis's verify: whitespace-normalized substring
+def verify_assessment(conn, a):  # stand-in for verify.py: whitespace-normalized substring
     norm = lambda t: " ".join(t.split())  # noqa: E731
     return [VerifiedQuote(section_id=q.section_id, text=q.text,
                           match_type="exact" if q.section_id in ALL and q.text in ALL[q.section_id].text

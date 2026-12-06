@@ -2,7 +2,7 @@
 
 Thesis surveillance for fundamental analysts. Keystone reads every SEC filing a company publishes and tells the analyst when one of the reasons for owning the stock stops being true, quoting the sentence that shows it.
 
-MIT 15.071 The AI Edge, Fall 2026. Public data only (SEC EDGAR). The code uses the working name `thesis_monitor`.
+By Nicolas Hong, Louis Neubauer, Robin Cen and Jose Plaza Carreras, for MIT 15.071 The AI Edge, Fall 2026. Public data only (SEC EDGAR). The code uses the working name `thesis_monitor`.
 
 ## The problem
 
@@ -62,4 +62,4 @@ streamlit run app/streamlit_app.py      # add a thesis, approve pillars, read al
 pytest                                  # offline tests
 ```
 
-The evaluation needs our private copies of the theses, so it can't be rerun from a fresh clone. `docs/details.md` has the full write-up: design choices, prompts, examples, failure diagnosis, deployment plan, deviations from the spec and every command.
+The evaluation needs our private copies of the theses, so it can't be rerun from a fresh clone. `docs/details.md` has the full write-up: design choices, prompts, examples, failure diagnosis, deployment plan, deviations from the spec and every command. Released under the MIT License (`LICENSE`).
