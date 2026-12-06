@@ -1046,13 +1046,15 @@ No requirement is marked "not covered". The three "partly" items are covered whe
 
 ---
 
-## Open decisions
+## Decisions made
 
-1. Assess model: Opus 5.5 (default) or Sonnet 5.5. Decide after the block 4 run from cost in `llm_calls` if a run costs more than we want.
-2. Evaluation unit: pillar × quarter (default) or pillar × filing. Per-filing is finer but roughly triples labeling time.
-3. Quarters: 3-month windows from thesis date (default) or fiscal quarters. Fiscal quarters align better with 10-Qs but differ by company.
-4. Initial pillar status INTACT at approval (default) or UNTESTED until first evidence.
-5. Hysteresis rule for BROKEN → INTACT (default on). Turn off if it hides real recoveries in dev.
-6. Router backstop threshold: 3 keyword hits (default). Tune on dev only.
-7. Citation location: section + paragraph (default) instead of page numbers.
-8. Whether XBRL numbers count as quotable evidence. Default: no, quotes come from filing text only.
+These were open during the build. Each is now settled; the outcome follows the original question.
+
+1. Assess model: kept Opus 5.5. Run v1 cost $21.33 for 5 theses; Sonnet is a recommendation in reports/v1/results.md.
+2. Evaluation unit: pillar × quarter.
+3. Quarters: 3-month windows from the thesis date.
+4. Initial status: INTACT at approval.
+5. BROKEN → INTACT hysteresis: on. BROKEN steps down to WEAKENING unless the assessor is highly confident.
+6. Router backstop: 3 keyword hits (BACKSTOP_HITS in route.py).
+7. Citations: section and paragraph.
+8. XBRL numbers: not used as evidence; quotes come from filing text only.
