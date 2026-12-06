@@ -1,8 +1,8 @@
 # Thesis Monitor: build specification
 
-> Status, Dec 6: this is the build plan as written on Dec 4, kept as a record. Labels came from an AI jury, not from the two of us, so the hand labeling and human kappa in sections 7, 10, 11 and 12 were not done. The masked ablation, the filing-reader page, the XBRL tool and the manual review of 20 assessments were not built. The `[__]` blanks are filled in `reports/v1/results.md`. Where this file and the README differ, the README is right.
+> Status, Dec 6: this is the build plan as written on Dec 4, kept as a record. Labels came from an AI jury, not from the team, so the hand labeling and human kappa in sections 7, 10, 11 and 12 were not done. The masked ablation, the filing-reader page, the XBRL tool and the manual review of 20 assessments were not built. The `[__]` blanks are filled in `reports/v1/results.md`. Where this file and the README differ, the README is right.
 
-15.071 The AI Edge, Project 2. Builders: Nicolas and Louis. Deadline: Tue Dec 8, 2026. Target: finish everything Fri Dec 4. Spec date: Fri Dec 4.
+15.071 The AI Edge, Project 2. Team: Nicolas Hong, Louis Neubauer, Robin Cen and Jose Plaza Carreras. Deadline: Tue Dec 8, 2026. Target: finish everything Fri Dec 4. Spec date: Fri Dec 4.
 
 Conventions in this document: `[__]` marks a number we have not measured yet. `[ASSUMPTION]` marks a choice we made without evidence. Open decisions are listed at the end.
 
@@ -959,7 +959,7 @@ format of `eval/label_template.csv` and `docs/examples/`.
 
 ## Limitations
 
-- Small evaluation set (5 test theses), labeled by the two builders.
+- Small evaluation set (5 test theses), labeled by two team members working independently.
 - The model and the labelers may know how these stocks performed after the
   thesis dates. We mitigate with point-in-time retrieval, a quote gate, a
   lookahead check and a masked ablation, but cannot rule it out.
