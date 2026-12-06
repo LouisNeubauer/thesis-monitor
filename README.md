@@ -75,20 +75,21 @@ The `check_*` scripts make no API calls. The `smoke_*` scripts make real calls a
 ## Evaluation
 
 ```bash
-python -m eval.run_eval --split test --run-name v1    # in progress
+python -m eval.run_eval --split test --run-name v1 --budget 30
 ```
 
-The eval runs the agent and a keyword-alert baseline over 6 theses (1 dev, 5 test), each over the 12 months of filings after its date. Three Sonnet judges label every pillar-quarter of the test theses, and the majority vote is the label; no person labeled any row (see Deviations from the spec). The corpus is 335 filings and 1,678 sections. Results go to `reports/<run>/results.md`.
+The eval runs the agent and a keyword-alert baseline over the 5 test theses (BLMN is the dev thesis), each over the 12 months of filings after its date. Three Sonnet judges label every pillar-quarter of the test theses, and the majority vote is the label; no person labeled any row (see Deviations from the spec). The corpus is 335 filings and 1,678 sections. Run v1 on Opus cost $21.33. The full report, with per-thesis numbers, examples, the failure log and a diagnosis, is in `reports/v1/results.md`.
 
-| Metric (test split) | Agent | Keyword baseline |
+| Metric (test split, run v1) | Agent | Keyword baseline |
 |---|---|---|
-| Agreement with labels | pending | pending |
-| Recall on BROKEN (strict / lenient) | pending | pending |
-| Quotes verified word for word | pending | n/a |
-| False alerts per position-quarter | pending | pending |
-| Alerts per position-quarter | pending | pending |
+| Agreement with labels (kappa) | 72% (0.58) | 29% (0.01) |
+| Agreement on running status (kappa) | 75% (0.61) | 29% (0.01) |
+| Recall on BROKEN (strict / lenient) | 100% / 100% | 53% / 87% |
+| Quotes verified word for word | 100% | n/a |
+| False alerts per position-quarter | 0.95 | 1.25 |
+| Alerts per position-quarter | 1.35 | 1.50 |
 
-Metrics are also reported per position. One company (NWSA) files a buyback notice almost every trading day, which accounts for 245 of its 260 filings, so pooled averages would mostly measure NWSA.
+Agreement on running status carries the last status through quarters with no new evidence; a monitor that never alerts would score 49% on it. Agreement is counted per pillar-quarter, so each thesis carries 16 rows. Filing counts matter only for the naive filing tracker (one alert per filing, 317 alerts in total), where NWSA's 245 daily buyback notices out of its 260 filings dominate.
 
 The source theses are third-party write-ups and are not in the repo (`data/private/` is gitignored). To reproduce, add your own theses in the format of `docs/examples/` and `eval/label_template.csv`.
 
