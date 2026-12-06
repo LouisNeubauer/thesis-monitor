@@ -364,28 +364,37 @@ textarea.inp{resize:vertical}
 
 <sc-if value="{{v.record}}" hint-placeholder-val="{{false}}">
 <div class="top">
-<div><h1 class="h1">Track record</h1><p class="sub">Keystone replayed the five activist theses over 12 months of filings each, 80 pillar-quarters in all, against a keyword-alert rule. The labels come from an AI jury of three Claude Sonnet judges and no person checked them, so these numbers show agreement with that jury, not accuracy against a human analyst.</p></div>
+<div><h1 class="h1">Track record</h1><p class="sub">How Keystone compares with keyword alerts, the simple approach many analysts use today.</p></div>
 </div>
+<div class="two">
+<div class="panel pad"><div class="label" style="color: var(--accent)">Keystone</div><p style="margin: 6px 0 0; font-size: 15px">Reads each new filing, works out which reasons for owning the stock it touches, and decides whether each reason still holds, quoting the sentence that shows it.</p></div>
+<div class="panel pad"><div class="label">Keyword alerts</div><p style="margin: 6px 0 0; font-size: 15px">You pick words for each reason, such as "renewal rate", and get an alert whenever a filing mentions them. They don't judge whether the news is good, bad or irrelevant.</p></div>
+</div>
+<section class="panel pad">
+<h2 class="h2" style="font-size: 18px">How we tested them</h2>
+<p style="margin: 6px 0 0; font-size: 15px; color: var(--ink2)">We replayed a year of filings for the five activist theses, as if watching live. Every 3 months, for each reason behind each thesis, we asked whether it was still true, weakening or broken: 80 questions in all. Three AI judges (Claude Sonnet) read the same filings and voted, and their vote is the answer key. Each tool is scored on how often it gave the same answer as the judges.</p>
+</section>
 <div class="tiles">
-<div class="stat"><span class="muted">Agreement with the jury's labels</span><b style="color: var(--accent)">72%</b><span class="muted">58 of 80. Keyword rule: 29%</span></div>
-<div class="stat"><span class="muted">Breaks the jury found that Keystone caught</span><b style="color: var(--accent)">15 of 15</b><span class="muted">Keyword rule: 8 of 15</span></div>
-<div class="stat"><span class="muted">BROKEN calls the jury agreed with</span><b style="color: var(--accent)">15 of 24</b><span class="muted">Keyword rule: 8 of 49</span></div>
-<div class="stat"><span class="muted">False alerts per position-quarter</span><b style="color: var(--accent)">0.95</b><span class="muted">Keyword rule: 1.25</span></div>
+<div class="stat"><span class="muted">Same answer as the judges</span><b style="color: var(--accent)">72%</b><span class="muted">58 of 80 questions. Keyword alerts: 29%</span></div>
+<div class="stat"><span class="muted">Reasons the judges saw break that it flagged</span><b style="color: var(--accent)">15 of 15</b><span class="muted">Keyword alerts: 8 of 15</span></div>
+<div class="stat"><span class="muted">"Broken" calls the judges agreed with</span><b style="color: var(--accent)">15 of 24</b><span class="muted">Keyword alerts: 8 of 49</span></div>
+<div class="stat"><span class="muted">Alerts the judges didn't back, per stock per quarter</span><b style="color: var(--accent)">0.95</b><span class="muted">Keyword alerts: 1.25</span></div>
 </div>
+<p class="muted" style="margin: 0">The judges are AI, not human analysts, and no person checked their votes. So this shows how often Keystone reaches the same conclusion as a careful reader, not that it is right 72% of the time.</p>
 <section class="panel pad" aria-labelledby="pp-h">
-<h2 id="pp-h" class="h2" style="margin-bottom: 8px">Agreement with the jury, position by position</h2>
-<div class="pt label" aria-hidden="true" style="border-top: 0"><span>Position</span><span style="text-align: right">Keystone</span><span style="text-align: right">Keyword rule</span><span style="text-align: right">Always INTACT</span></div>
+<h2 id="pp-h" class="h2" style="margin-bottom: 8px">Same answer as the judges, stock by stock</h2>
+<div class="pt label" aria-hidden="true" style="border-top: 0"><span>Position</span><span style="text-align: right">Keystone</span><span style="text-align: right">Keyword alerts</span><span style="text-align: right">Never alerting</span></div>
 <sc-for list="{{perPos}}" as="r" hint-placeholder-count="5"><div class="pt"><span style="font-weight: 600">{{r.name}}</span><span style="text-align: right; font-weight: 600; color: var(--accent)">{{r.agent}}</span><span style="text-align: right">{{r.kw}}</span><span style="text-align: right">{{r.flat}}</span></div></sc-for>
-<p class="muted" style="margin: 10px 0 0">16 pillar-quarters per position. "Always INTACT" is what you'd score by never raising an alert. On PENN, Keystone's running status scores 69%.</p>
+<p class="muted" style="margin: 10px 0 0">16 questions per stock. "Never alerting" is the score of a tool that always says every reason still holds. On PENN, Keystone scores 69% if you carry its last answer forward through quarters with no news.</p>
 </section>
 <figure class="panel pad" style="margin: 0; display: flex; flex-direction: column; gap: 12px">
 <figcaption class="h2" style="font-size: 18px">Alerts in one year across the 5 activist positions</figcaption>
 <div class="bar"><span style="font-size: 14px; color: var(--ink2)">Plain filing feed, one alert per filing</span><span class="row" style="flex-wrap: nowrap; border-left: 1px solid var(--line)"><span style="display: block; width: 88%; height: 14px; background: #8A909C; border-radius: 0 4px 4px 0"></span><b>317</b></span></div>
 <div class="bar"><span style="font-size: 14px; color: var(--ink2)">Same feed without News Corp's daily buyback notices</span><span class="row" style="flex-wrap: nowrap; border-left: 1px solid var(--line)"><span style="display: block; width: 20.3%; height: 14px; background: #8A909C; border-radius: 0 4px 4px 0"></span><b>73</b></span></div>
 <div class="bar"><span style="font-size: 14px; font-weight: 600">Keystone alert cards</span><span class="row" style="flex-wrap: nowrap; border-left: 1px solid var(--line)"><span style="display: block; width: 16.4%; height: 14px; background: var(--accent); border-radius: 0 4px 4px 0"></span><b>59</b></span></div>
-<p style="margin: 0; font-size: 14px; color: var(--ink2)">The 59 cards are 34 status changes and 25 requests for a human look. Fewer alerts does not yet mean cleaner ones: counted once per pillar per quarter, 19 of Keystone's 27 status changes did not match the jury, and 11 of those were moves into or back out of BROKEN.</p>
+<p style="margin: 0; font-size: 14px; color: var(--ink2)">The 59 cards are 34 status changes and 25 requests for a human look. Fewer alerts doesn't yet mean cleaner ones: 19 of Keystone's 27 status changes were changes the judges didn't make, and 11 of those were moves into or back out of BROKEN.</p>
 </figure>
-<p class="muted" style="margin: 0">A position-quarter is one stock over one 3-month window. All 432 of Keystone's quotes were found word for word in the filing they cite. On Claude Opus it cost about $4.27 per position per year. The analyst makes every decision; this is not investment advice.</p>
+<p class="muted" style="margin: 0">All 432 of Keystone's quotes were found word for word in the filing they cite. On Claude Opus it cost about $4.27 per position per year. The analyst makes every decision; this is not investment advice.</p>
 </sc-if>
 
 <sc-if value="{{v.help}}" hint-placeholder-val="{{false}}">
@@ -560,7 +569,7 @@ class Component extends DCLogic {
       { view: 'position', set: { pos: 'FTRE' }, title: 'One position: every filing, every pillar', text: 'Each box in the calendar is a filing Fortrea sent the SEC. The dots show how many of the 4 pillars it was read against; blue boxes raised a card and open it. Below, click a pillar to see what would prove it right or wrong and how its status moved. Switch positions with the chips at the top.' },
       { view: 'book', set: {}, title: 'Your book at a glance', text: 'Every position you cover, with a bar showing how many pillars are broken (red), weakening (amber) or intact (green) at the end of its year. Start with the red.' },
       { view: 'review', set: { pos: 'COST' }, title: 'Before your quarterly review', text: 'Instead of re-reading every filing, read what changed in each quarter. Two of Costco\'s four quarters had nothing to act on. Click a change to open its card.' },
-      { view: 'record', set: {}, title: 'How far to trust it', text: 'Keystone was tested on the five activist theses against a keyword-alert rule. These numbers are agreement with an AI jury, not with a human analyst, so treat each card as a pointer to read the filing, not a verdict.' },
+      { view: 'record', set: {}, title: 'How far to trust it', text: 'Keystone was compared with keyword alerts on the five activist theses. Every quarter, three AI judges decided whether each reason to own the stock still held, and Keystone gave the same answer 72% of the time against 29% for keyword alerts. The judges are AI, not people, so treat each card as a pointer to read the filing, not a verdict.' },
     ];
     const tourGo = (i) => () => { if (i < 0 || i >= TOUR.length) { this.setState({ tour: -1, view: 'inbox' }); } else { this.setState({ tour: i, view: TOUR[i].view, intro: false, ...TOUR[i].set }); } };
     const t = S.tour;
