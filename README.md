@@ -159,6 +159,7 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 - The agent's models and the jury's model may know how these stocks did after the thesis dates. Point-in-time retrieval, the jury's name masking and the quote gate reduce this but can't rule it out.
 - Sections are split with heading patterns. Unusual filings fall back to fixed-size chunks.
 - Filings only: no transcripts, news or prices. Pillars about valuation or sentiment are listed as untestable.
+- No yearly renewal yet. A thesis is monitored until it is replaced, and there is no step at the 12-month mark to keep, rewrite or retire each pillar with the year's history attached. Adding one needs versioned pillars and a renewal date for each thesis.
 - Not investment advice. The analyst makes every decision.
 
 ## Running it
