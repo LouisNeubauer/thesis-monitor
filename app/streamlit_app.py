@@ -1,0 +1,236 @@
+"""Thesis Monitor UI (docs/spec.md 8): pages 1-4. Page 5 (filing reader) is Workstream A.
+Run from the repo root:  streamlit run app/streamlit_app.py
+"""
+import contextlib
+import io
+import json
+import os
+import sys
+from datetime import date
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))  # streamlit puts app/ on the path, not the repo root
+os.chdir(ROOT)  # relative paths in config (data/...) mean the repo root, wherever streamlit starts
+THESES_DIR = Path(os.getenv("THESES_DIR", ROOT / "data" / "private" / "theses"))  # gitignored
+
+import streamlit as st  # noqa: E402
+
+from thesis_monitor import db, decompose, monitor, state  # noqa: E402
+from thesis_monitor.schemas import Pillar  # noqa: E402
+
+RUN_ID = "app"  # app runs resume and accumulate; eval runs use their own run_id
+RANK = {"BROKEN": 2, "WEAKENING": 1, "INTACT": 0}
+ABBR = {"INTACT": "I", "WEAKENING": "W", "BROKEN": "B"}
+
+st.set_page_config(page_title="Thesis Monitor", layout="wide")
+conn = db.connect()
+db.init_db(conn)
+
+
+def theses():
+    return conn.execute("SELECT * FROM theses ORDER BY created_at DESC").fetchall()
+
+
+def pick_thesis(label="Position", key=None):
+    rows = theses()
+    if not rows:
+        st.info("No positions yet. Add one on page 1.")
+        return None
+    ids = [r["thesis_id"] for r in rows]
+    tid = st.selectbox(label, ids, key=key,
+                       format_func=lambda t: f"{t} ({next(r['ticker'] for r in rows if r['thesis_id'] == t)})")
+    return next(r for r in rows if r["thesis_id"] == tid)
+
+
+def forms(cik: str) -> dict[str, str]:
+    from thesis_monitor import retrieval  # Workstream A
+    return {f.accession: f.form for f in retrieval.filings_for(conn, cik, "9999-12-31")}
+
+
+# ---------- 1. Add position ----------
+def page_add():
+    st.header("1. Add position")
+    c1, c2 = st.columns(2)
+    ticker = c1.text_input("Ticker").strip().upper()
+    tdate = c2.date_input("Thesis date", value=date(2023, 6, 15))
+    text = st.text_area("Thesis text", height=250)
+    if st.button("Decompose into pillars", disabled=not (ticker and text.strip())):
+        tid = f"{ticker.lower()}_{tdate.isoformat()}"
+        if conn.execute("SELECT 1 FROM pillars WHERE thesis_id = ?", (tid,)).fetchone():
+            st.warning(f"{tid} already has pillars. Approve them on page 2.")
+            return
+        from thesis_monitor.filings import resolve_cik  # Workstream A
+        try:
+            cik, company = resolve_cik(ticker)
+        except KeyError:
+            st.error(f"Unknown ticker {ticker}.")
+            return
+        except Exception as e:  # network trouble etc.
+            st.error(f"Could not look up {ticker}: {e}")
+            return
+        path = THESES_DIR / f"{tid}.md"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+        with conn:  # committed before the LLM call: llm.py logs on its own connection
+            conn.execute("INSERT INTO theses (thesis_id, ticker, cik, company_name, thesis_date, text_path,"
+                         " split) VALUES (?, ?, ?, ?, ?, ?, 'demo') ON CONFLICT(thesis_id) DO NOTHING",
+                         (tid, ticker, cik, company, tdate.isoformat(), str(path)))
+        try:
+            with st.spinner("Decomposing (strong model)..."):
+                d = decompose.decompose(text, ticker, company, tdate.isoformat(), db.new_run_id("decompose"))
+        except Exception as e:  # API error or invalid output after retry; the click is safe to repeat
+            st.error(f"Decomposition failed: {e}. Try again.")
+            return
+        decompose.save_proposed(conn, tid, d)
+        st.session_state["untestable"] = {tid: d.untestable_claims}
+        st.success(f"Proposed {len(d.pillars)} pillars for {tid}. Review them on page 2.")
+    for tid, claims in st.session_state.get("untestable", {}).items():
+        st.write(f"Untestable claims ({tid}): " + ("; ".join(claims) or "none"))
+
+
+# ---------- 2. Approve pillars ----------
+def page_approve():
+    st.header("2. Approve pillars")
+    t = pick_thesis()
+    if not t:
+        return
+    rows = conn.execute("SELECT * FROM pillars WHERE thesis_id = ? ORDER BY pillar_id",
+                        (t["thesis_id"],)).fetchall()
+    for r in rows:
+        uid = r["pillar_uid"]
+        with st.container(border=True):
+            st.markdown(f"**{r['pillar_id']}** · {r['approval_state']}")
+            stmt = st.text_input("Statement", r["statement"], key=f"s_{uid}")
+            conf = st.text_input("Confirms if", r["confirms_if"], key=f"c_{uid}")
+            brk = st.text_input("Breaks if", r["breaks_if"], key=f"b_{uid}")
+            kws = st.text_input("Keywords (comma separated)", ", ".join(json.loads(r["keywords"] or "[]")),
+                                key=f"k_{uid}")
+            levels = ["high", "medium", "low"]
+            testability = st.selectbox("Testability", levels, key=f"t_{uid}",
+                                       index=levels.index(r["testability"] or "medium"))
+            a, b = st.columns(2)
+            if a.button("Approve", key=f"ok_{uid}"):
+                edited = Pillar(pillar_id=r["pillar_id"], statement=stmt, confirms_if=conf, breaks_if=brk,
+                                evidence_sources=json.loads(r["evidence_sources"] or "[]"),
+                                keywords=[k.strip() for k in kws.split(",") if k.strip()],
+                                testability=testability)
+                decompose.approve(conn, uid, edited)
+                st.rerun()
+            if b.button("Reject", key=f"no_{uid}"):
+                decompose.reject(conn, uid)
+                st.rerun()
+    n_ok = sum(r["approval_state"] in ("approved", "edited") for r in rows)
+    st.write(f"Approved {n_ok}/{len(rows)}. Monitoring uses approved pillars (page 3).")
+
+
+# ---------- 3. Positions ----------
+def page_positions():
+    st.header("3. Positions")
+    c1, c2 = st.columns([1, 2])
+    as_of = c1.date_input("As of", value=date(2024, 6, 30))
+    t = pick_thesis("Run monitor for", key="run_for")
+    if t and c2.button("Run monitor to date"):
+        # ponytail: redirect_stdout is process-wide, so two sessions running at once can
+        # mix logs. Fine for one analyst; pass a log callback if the app gets shared.
+        out = io.StringIO()
+        with st.spinner("Routing and assessing filings..."), contextlib.redirect_stdout(out):
+            monitor.run_timeline(conn, t["thesis_id"], as_of.isoformat(), RUN_ID)
+        st.code(out.getvalue() or "Nothing new to process.")
+
+    table = []
+    for th in theses():
+        uids = [r["pillar_uid"] for r in conn.execute(
+            "SELECT pillar_uid FROM pillars WHERE thesis_id = ? AND approval_state IN ('approved','edited')",
+            (th["thesis_id"],))]
+        if not uids:
+            continue
+        statuses = [state.current_status(conn, u, RUN_ID) for u in uids]
+        q = ",".join("?" * len(uids))
+        n_changes = conn.execute(f"SELECT COUNT(*) FROM alerts WHERE run_id = ? AND kind = 'status_change'"
+                                 f" AND pillar_uid IN ({q})", (RUN_ID, *uids)).fetchone()[0]
+        n_review = conn.execute(f"SELECT COUNT(*) FROM alerts WHERE run_id = ? AND needs_review = 1"
+                                f" AND analyst_feedback IS NULL AND pillar_uid IN ({q})", (RUN_ID, *uids)).fetchone()[0]
+        last = conn.execute(f"SELECT accession, as_of FROM status_history WHERE run_id = ? AND pillar_uid IN ({q})"
+                            f" ORDER BY as_of DESC, accession DESC LIMIT 1", (RUN_ID, *uids)).fetchone()
+        last_s = f"{forms(th['cik']).get(last['accession'], 'filing')} {last['as_of']}" if last else "-"
+        table.append({"Ticker": th["ticker"], "Thesis": th["thesis_id"],
+                      "Worst": max(statuses, key=lambda s: RANK[s]), "Changes": n_changes, "Review": n_review,
+                      "Last filing": last_s})
+    if table:
+        st.dataframe(table, hide_index=True, width="stretch")
+
+    t = pick_thesis("Status card", key="card_for")
+    if t:
+        status_card(t)
+
+
+def status_card(t):
+    pillars = conn.execute("SELECT * FROM pillars WHERE thesis_id = ? AND approval_state IN"
+                           " ('approved','edited') ORDER BY pillar_id", (t["thesis_id"],)).fetchall()
+    st.subheader(f"Status card: {t['ticker']}")
+    for p in pillars:
+        uid = p["pillar_uid"]
+        hist = conn.execute("SELECT h.as_of, h.accession, h.old_status, h.new_status, h.changed, a.verdict_final"
+                            " FROM status_history h LEFT JOIN assessments a ON a.assessment_id = h.assessment_id"
+                            " WHERE h.run_id = ? AND h.pillar_uid = ? ORDER BY h.id", (RUN_ID, uid)).fetchall()
+        cur = state.current_status(conn, uid, RUN_ID)
+        change = conn.execute("SELECT card_line FROM alerts WHERE run_id = ? AND pillar_uid = ? AND"
+                              " kind = 'status_change' ORDER BY as_of DESC, rowid DESC LIMIT 1",
+                              (RUN_ID, uid)).fetchone()
+        last_ev = next((h["as_of"] for h in reversed(hist) if h["verdict_final"] not in (None, "NO_NEW_EVIDENCE")), None)
+        if change and cur != "INTACT":
+            st.markdown(f"**{change['card_line']}**")
+        elif hist and last_ev is None:
+            st.markdown(f"**{p['pillar_id']} {cur}**, no new evidence yet. {p['statement']}")
+        else:
+            st.markdown(f"**{p['pillar_id']} {cur}** {p['statement']}"
+                        + (f" (last evidence {last_ev})" if last_ev else ""))
+        if hist:
+            st.caption("timeline: " + " ".join(ABBR[h["new_status"]] for h in hist))
+            with st.expander("history"):
+                st.dataframe([{"as_of": h["as_of"], "accession": h["accession"], "verdict": h["verdict_final"] or "-",
+                               "status": f"{h['old_status']} -> {h['new_status']}"} for h in hist], hide_index=True)
+
+
+# ---------- 4. Alerts ----------
+def page_alerts():
+    st.header("4. Alerts")
+    rows = conn.execute("SELECT al.*, t.ticker FROM alerts al JOIN pillars p ON p.pillar_uid = al.pillar_uid"
+                        " JOIN theses t ON t.thesis_id = p.thesis_id WHERE al.run_id = ?"
+                        " ORDER BY al.as_of DESC, al.rowid DESC", (RUN_ID,)).fetchall()
+    if not rows:
+        st.info("No alerts yet. Run the monitor on page 3.")
+        return
+    for al in rows:
+        pid = al["pillar_uid"].split(":")[-1]
+        change = (f"{al['old_status']} -> {al['new_status']}" if al["kind"] == "status_change"
+                  else "review: " + "; ".join(json.loads(al["reason"] or "[]")))
+        star = " *" if al["needs_review"] else ""
+        fb = al["analyst_feedback"]
+        with st.expander(f"{al['as_of']} · {al['ticker']} · {pid} · {change}{star}" + (f" · {fb}" if fb else "")):
+            st.write(al["card_line"])
+            a = conn.execute("SELECT * FROM assessments WHERE run_id = ? AND pillar_uid = ? AND accession = ?"
+                             " ORDER BY rowid DESC LIMIT 1", (RUN_ID, al["pillar_uid"], al["accession"])).fetchone()
+            if a:
+                st.write(f"Verdict {a['verdict_final']} (model said {a['verdict_raw']}), confidence "
+                         f"{a['confidence']}. {a['rationale']}")
+                for q in conn.execute("SELECT * FROM evidence_quotes WHERE assessment_id = ? ORDER BY rowid",
+                                      (a["assessment_id"],)):
+                    st.markdown(f"- [{q['section_id']}] \"{q['text']}\" ({q['match_type']}"
+                                + (f", para {q['paragraph_no']}" if q["paragraph_no"] is not None else "") + ")")
+                if a["tool_trace"]:
+                    st.json(json.loads(a["tool_trace"]), expanded=False)
+            c1, c2 = st.columns(2)
+            for col, label in ((c1, "agree"), (c2, "disagree")):
+                if col.button(label.capitalize(), key=f"{label}_{al['alert_id']}"):
+                    with conn:
+                        conn.execute("UPDATE alerts SET analyst_feedback = ? WHERE alert_id = ?",
+                                     (label, al["alert_id"]))
+                    st.rerun()
+    st.caption("* needs review")
+
+
+PAGES = {"1. Add position": page_add, "2. Approve pillars": page_approve,
+         "3. Positions": page_positions, "4. Alerts": page_alerts}
+PAGES[st.sidebar.radio("Page", list(PAGES))]()

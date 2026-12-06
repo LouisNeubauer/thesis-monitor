@@ -113,8 +113,8 @@ Eval harness. Runs the agent and a keyword baseline over labeled theses and writ
 | Decision | Our choice | Alternatives considered | Why |
 |---|---|---|---|
 | LLM vs code split | LLM only reads and judges: T4 decompose, T6 route, T8 assess. Code fetches, parses, verifies quotes, tracks state, decides alerts and escalation. | LLM decides alerts; LLM extracts sections | Deterministic steps are testable and cheap. Alerting in code makes false-alert behavior auditable. Brief asks for "thoughtful choices about agent behavior". |
-| Model per step | Decompose and assess: `claude-opus-5-5`. Route: `claude-haiku-5-5`. Set in `.env`. Temperature 0. | Sonnet 5.5 for assess; one model everywhere | Judgment errors are the main risk; decomposition runs once per thesis and assessment a few hundred times per eval, so volume is small. Routing is high volume and easy. Cost per eval run: `[__]` from `llm_calls`. |
-| Structured output | Every LLM call ends in a forced tool call whose `input_schema` is the output JSON schema; pydantic validates; one retry with the validation error. | Free-text JSON + regex; separate JSON mode | Forced tool use gives schema-shaped output and fits the same loop as the assessor's tools. |
+| Model per step | Decompose and assess: `claude-opus-5-5`. Route: `claude-haiku-5-5`. Set in `.env`. No temperature setting: Opus 5.5 rejects it and Haiku 5.5 only accepts the default. | Sonnet 5.5 for assess; one model everywhere | Judgment errors are the main risk; decomposition runs once per thesis and assessment a few hundred times per eval, so volume is small. Routing is high volume and easy. Cost per eval run: `[__]` from `llm_calls`. |
+| Structured output | Every single-shot LLM call uses the API's structured outputs (`messages.parse` with the pydantic model as `output_format`); pydantic validates; one retry with the validation error. The assessor's tool loop ends with a `submit_assessment` tool call. | Forced tool call (`tool_choice` any/tool); free-text JSON + regex | `claude-opus-5-5` rejects forced `tool_choice` with a 400, so structured outputs are the only schema-guaranteed option that works on both Opus and Haiku. `call_structured` keeps its `tool_name` parameter for signature stability, unused. |
 | Agent loop | Assessor runs a tool loop with `tool_choice: any` and a terminal `submit_assessment` tool. After 4 non-terminal calls, code forces `submit_assessment`. | Single-shot assessment; LangGraph/CrewAI | Single-shot cannot compare against prior quarters, which most "breaks if" criteria need. A framework adds setup time we do not have. |
 | Tools | `search_sections`, `get_section`, `get_prior_assessments`, `submit_assessment`. Stretch: `get_xbrl_fact`. All reads are bound to the run's `as_of` and CIK in code; the model cannot pass a date. | Web search; full-text EDGAR search | Point-in-time integrity is enforced by construction. Web search would leak post-date information. |
 | Retrieval | Section-level keyword ranking over cached sections in SQLite. | Vector DB, embeddings | Filings per company per year are few; keyword ranking over sections is enough and buildable in a day. The brief examples rule out a vector DB. |
@@ -132,7 +132,7 @@ All prompt text lives in `thesis_monitor/prompts.py`. Variables in `{braces}` ar
 
 #### Prompt 1: decompose (T4)
 
-Purpose: propose testable pillars. Model: strong. Inputs: ticker, company name, thesis date, thesis text. Terminal tool: `submit_pillars`.
+Purpose: propose testable pillars. Model: strong. Inputs: ticker, company name, thesis date, thesis text. Output: structured outputs (`messages.parse`), no tool.
 
 Output schema:
 
@@ -177,8 +177,7 @@ Rules:
 6. evidence_sources names the filing sections where evidence would appear, using
    section names such as "10-K Item 1A Risk Factors", "10-Q MD&A",
    "10-Q Part II Item 2 Repurchases", "8-K Item 2.02", "8-K Item 5.02".
-7. keywords are words or short phrases that would likely appear in those sections.
-Call submit_pillars exactly once.
+7. keywords are words or short phrases that would likely appear in those sections. Matching is exact whole words, so list singular and plural forms separately (repurchase, repurchases).
 
 USER
 Ticker: {ticker}
@@ -193,7 +192,7 @@ Thesis:
 
 #### Prompt 2: route (T6)
 
-Purpose: decide which pillars a filing touches and which sections to read. Model: fast. Inputs: approved pillars, filing metadata, a section table built by code (ID, title, word count, first 120 words, keyword hits per pillar). Terminal tool: `submit_routes`.
+Purpose: decide which pillars a filing touches and which sections to read. Model: fast. Inputs: approved pillars, filing metadata, a section table built by code (ID, title, word count, first 120 words, keyword hits per pillar). Output: structured outputs (`messages.parse`), no tool.
 
 Output schema:
 
@@ -223,7 +222,6 @@ Rules:
 3. Boilerplate (cover page, signatures, exhibit index, forward-looking statement
    disclaimers) never counts.
 4. Return one entry for every pillar, touched or not.
-Call submit_routes exactly once.
 
 USER
 Filing: {form} filed {filing_date} (accession {accession}). 8-K items: {items}
@@ -810,6 +808,9 @@ and sections, full text, keyword highlight. Never shows agent output.
 ```text
 thesis-monitor/
 ├── README.md
+├── docs/
+│   ├── spec.md
+│   └── examples/demo_thesis.md        (written by us, committed)
 ├── requirements.txt
 ├── .env.example
 ├── .gitignore
@@ -834,8 +835,7 @@ thesis-monitor/
 │   ├── test_parser.py   test_verify.py
 │   ├── test_point_in_time.py          test_state.py
 │   └── fixtures/        (one small public 10-Q and 8-K)
-├── data/
-│   ├── examples/demo_thesis.md        (written by us, committed)
+├── data/                              (never committed)
 │   ├── cache/                         (gitignored)
 │   └── private/                       (gitignored: theses, pillars, labels)
 └── reports/                           (results.md committed; raw csv optional)
@@ -932,7 +932,7 @@ The SEC requires a User-Agent with a contact email; the client throttles to
     # or replay from the command line
     python -m thesis_monitor.monitor --thesis demo --until 2024-06-15
 
-`data/examples/demo_thesis.md` is a thesis we wrote for setup testing.
+`docs/examples/demo_thesis.md` is a thesis we wrote for setup testing.
 
 ## Evaluation
 
@@ -953,7 +953,7 @@ Writes `reports/<run>/results.md`.
 
 The source theses are third-party write-ups and are not in the repo
 (`data/private/`, gitignored). To reproduce, add your own theses in the
-format of `eval/label_template.csv` and `data/examples/`.
+format of `eval/label_template.csv` and `docs/examples/`.
 
 ## Limitations
 
