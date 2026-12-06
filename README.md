@@ -2,7 +2,7 @@
 
 Thesis surveillance for fundamental analysts. Keystone reads every SEC filing a company publishes and tells the analyst when one of the reasons for owning the stock stops being true, quoting the sentence that shows it.
 
-By Nicolas Hong, Louis Neubauer, Robin Cen and Jose, for MIT 15.071 The AI Edge, Fall 2026. Public data only (SEC EDGAR). The code uses the working name `thesis_monitor`.
+By Nicolas Hong, Louis Neubauer, Robin Cen and Jose Plaza Carreras, for MIT 15.071 The AI Edge, Fall 2026. Public data only (SEC EDGAR). The code uses the working name `thesis_monitor`.
 
 ## The problem
 
