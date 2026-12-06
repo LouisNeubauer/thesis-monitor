@@ -69,6 +69,63 @@ def only(labels: dict, thesis_ids: set) -> dict:
     return {k: v for k, v in labels.items() if k[0] in thesis_ids}
 
 
+def per_thesis(agent: dict, base: dict, human: dict) -> dict:
+    """Agreement per thesis, so one company with many filings can't dominate the pooled numbers."""
+    out = {}
+    for tid in sorted({k[0] for k in human}):
+        h = only(human, {tid})
+        out[tid] = {"agent_raw": metrics.agreement(only(agent, {tid}), h)["agreement"],
+                    "agent_status": status_agreement(only(agent, {tid}), h)["agreement"],
+                    "baseline_raw": metrics.agreement(only(base, {tid}), h)["agreement"],
+                    "baseline_status": status_agreement(only(base, {tid}), h)["agreement"],
+                    "always_intact": status_agreement(fill_unassessed({}, h), h)["agreement"]}
+    return out
+
+
+EXAMPLE_KINDS = (  # (title, jury label, agent label)
+    ("Caught: jury BROKEN, agent BROKEN", "BROKEN", "BROKEN"),
+    ("Over-called: jury WEAKENING, agent BROKEN", "WEAKENING", "BROKEN"),
+    ("Missed: jury WEAKENING, agent INTACT", "WEAKENING", "INTACT"),
+)
+
+
+def _clip(text: str, limit: int = 300) -> str:
+    return text if len(text) <= limit else text[:limit].rstrip() + "…"
+
+
+def examples(conn, run_id: str, theses: list, human: dict, agent: dict, per_kind: int = 2) -> list[dict]:
+    """A few real cases per kind, with the agent's verified quote. Only public material
+    (filing and quote); pillar text and rationales stay out because results.md is committed."""
+    from .dataset import quarter_of
+    by_id = {t.thesis_id: t for t in theses}
+    out = []
+    for title, jury_label, agent_label in EXAMPLE_KINDS:
+        keys = [k for k in sorted(human) if human[k] == jury_label and agent.get(k) == agent_label]
+        for tid, pid, quarter in keys[:per_kind]:
+            t = by_id[tid]
+            forms = {f.accession: (f.form, f.filing_date) for f in retrieval.filings_for(
+                conn, _cik(conn, t), as_of=t.window_end, start=t.thesis_date)}
+            hit = None
+            for a in conn.execute(
+                    "SELECT a.accession, a.as_of, q.text FROM assessments a JOIN evidence_quotes q "
+                    "ON q.assessment_id = a.assessment_id WHERE a.run_id = ? AND a.pillar_uid = ? "
+                    "AND a.verdict_final = ? AND q.match_type IN ('exact','normalized') "
+                    # The quote must come from the filing being assessed (as state.py requires),
+                    # and the order is fixed so a regenerated report picks the same quote.
+                    "AND q.section_id LIKE a.accession || ':%' "
+                    "ORDER BY a.as_of DESC, q.paragraph_no, q.quote_id",
+                    (run_id, f"{tid}:{pid}", agent_label)):
+                if quarter_of(t.thesis_date, a["as_of"]) == quarter:
+                    hit = a
+                    break
+            form, date = forms.get(hit["accession"], ("?", "?")) if hit else ("", "")
+            # No pillar id: in a public report it would tie the quote to a private pillar.
+            out.append({"kind": title, "thesis_id": tid, "quarter": quarter,
+                        "filing": f"{form} filed {date} ({hit['accession']})" if hit else "",
+                        "quote": _clip(" ".join(hit["text"].split())) if hit else ""})
+    return out
+
+
 # --- running -------------------------------------------------------------------
 
 
@@ -181,6 +238,8 @@ def run(split: str, run_name: str, budget: float, baseline_only: bool, limit: in
                  "progress": {tid: {"filings_done": d, "filings_in_window": w, "scored": tid in scored}
                               for tid, (d, w) in progress.items()},
                  "label_counts": {"human": _count(h), "agent": _count(a), "baseline": _count(b)},
+                 "per_thesis": per_thesis({} if baseline_only else a, b, h),
+                 "examples": [] if baseline_only else examples(conn, run_id, theses, h, a),
                  "models": [r[0] for r in conn.execute(
                      "SELECT DISTINCT model FROM llm_calls WHERE run_id = ?", (run_id,))]}
             findings = [] if baseline_only else _failure_log(conn, run_id, a, h, sa)
@@ -203,7 +262,11 @@ def run(split: str, run_name: str, budget: float, baseline_only: bool, limit: in
           for name, labels in systems for lab, row in metrics.confusion_matrix(labels, h).items()])
     _csv(out / "failures.csv", ["category", "pillar_uid", "accession", "detail"],
          [[f["category"], f.get("pillar_uid") or "", f.get("accession") or "", f["detail"]] for f in findings])
-    (out / "results.md").write_text(results_md(run_name, m, None if baseline_only else metrics.confusion_matrix(a, h)))
+    # notes.md holds the hand-written diagnosis; appending it keeps it through regeneration.
+    notes = out / "notes.md"
+    (out / "results.md").write_text(
+        results_md(run_name, m, None if baseline_only else metrics.confusion_matrix(a, h))
+        + (f"\n{notes.read_text()}" if notes.exists() else ""))
     return out
 
 
@@ -299,6 +362,23 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
         cost,
         "",
     ]
+    lines += [
+        "## Per thesis",
+        "",
+        "| Thesis | Agent, raw | Agent, status | Baseline, raw | Baseline, status | Always INTACT |",
+        "|---|---|---|---|---|---|",
+        *[f"| {tid} | {_pct(p['agent_raw'])} | {_pct(p['agent_status'])} | {_pct(p['baseline_raw'])} | "
+          f"{_pct(p['baseline_status'])} | {_pct(p['always_intact'])} |" for tid, p in m["per_thesis"].items()],
+        "",
+    ]
+    if m["examples"]:
+        lines += ["## Examples", "",
+                  "Real cases from this run, with the quote the agent cited (verified against the filing). "
+                  "Pillar ids and text are left out because the theses are private.", ""]
+        for e in m["examples"]:
+            lines += [f"- **{e['kind']}.** {e['thesis_id']} {e['quarter']}, "
+                      f"{e['filing'] or 'no verified quote found'}"
+                      + (f": \"{e['quote']}\"" if e["quote"] else ""), ""]
     if confusion is not None:
         lines += [
             "## Confusion matrix (rows: jury label, columns: agent label)",
