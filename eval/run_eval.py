@@ -329,7 +329,7 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
         f"Models: {', '.join(m['models']) or 'none'}.",
         "",
         f"Labels: {m['labels']}. These numbers measure agreement with an AI jury, not with a human analyst "
-        "(README, Deviations from the spec).",
+        "(docs/details.md, Deviations from the spec).",
         "",
         "## Coverage",
         "",

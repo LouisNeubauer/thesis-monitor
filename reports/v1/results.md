@@ -2,7 +2,7 @@
 
 Run id `eval-v1`, split `test`, written 2026-12-06 01:04 UTC. Models: claude-haiku-5-5, claude-opus-5-5.
 
-Labels: AI jury (labels_final.csv), no human check. These numbers measure agreement with an AI jury, not with a human analyst (README, Deviations from the spec).
+Labels: AI jury (labels_final.csv), no human check. These numbers measure agreement with an AI jury, not with a human analyst (docs/details.md, Deviations from the spec).
 
 ## Coverage
 

@@ -8,7 +8,7 @@ python -m eval.run_eval --split test --run-name v1 [--budget 30] [--baseline-onl
 
 ## What it does
 
-1. Loads the split's theses, the frozen pillars and `labels_final.csv` (AI-jury labels, see README deviations).
+1. Loads the split's theses, the frozen pillars and `labels_final.csv` (AI-jury labels, see Deviations from the spec in docs/details.md).
 2. Ingests a thesis's filings if none are stored for its window.
 3. Unless `--baseline-only`, runs `monitor.run_timeline` per thesis to `window_end` under run id `eval-<run-name>`. Reruns resume where they stopped. One USD cap covers the whole run (default $30). A thesis that does not finish is reported as incomplete, never silently scored as finished.
 4. Agent quarter labels come from `metrics.agent_quarter_labels`. A pillar-quarter the agent never assessed is NO_NEW_EVIDENCE (spec section 7).
