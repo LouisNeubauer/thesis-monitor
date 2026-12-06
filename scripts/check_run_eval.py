@@ -11,6 +11,9 @@ from pathlib import Path
 from eval import run_eval as R
 from eval.dataset import EVAL_DIR, load_labels, load_theses
 
+if not (EVAL_DIR / "labels_final.csv").exists():
+    raise SystemExit("SKIPPED: check_run_eval needs the private eval data in data/private/eval/, which is not in the repo.")
+
 # 1. Running status: NO_NEW_EVIDENCE and UNCERTAIN carry the last status forward.
 human = {("t", "P1", "Q1"): "INTACT", ("t", "P1", "Q2"): "WEAKENING",
          ("t", "P1", "Q3"): "WEAKENING", ("t", "P1", "Q4"): "BROKEN"}

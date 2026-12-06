@@ -12,6 +12,9 @@ from eval.dataset import load_labels, quarter_bounds
 from scripts import label_jury as J
 from thesis_monitor import db, retrieval
 
+if not (J.EVAL_DIR / "pillars_frozen.jsonl").exists():
+    raise SystemExit("SKIPPED: check_jury needs the private eval data in data/private/eval/, which is not in the repo.")
+
 with closing(db.connect()) as conn:
     rows = J.load_rows(conn, J.EVAL_DIR)
     assert len(rows) == 80 and all(t["split"] == "test" for t, _, _ in rows), len(rows)

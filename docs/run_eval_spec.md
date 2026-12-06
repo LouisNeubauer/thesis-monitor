@@ -15,7 +15,7 @@ python -m eval.run_eval --split test --run-name v1 [--budget 30] [--baseline-onl
 5. Runs the keyword baseline and the naive filing tracker.
 6. Metrics for agent and baseline: raw agreement and kappa; **status agreement**, where NO_NEW_EVIDENCE and UNCERTAIN carry the previous status forward (added because the jury almost never says NO_NEW_EVIDENCE); confusion matrix; recall on BROKEN; false alerts; alert volume. Agent only: abstention, routing recall, quote verification, cost and latency. Also pillar acceptance.
 7. Failure log via `failures.detect_all`. Its earlier automatic findings for the same run are replaced, so a rerun doesn't double count.
-8. Writes `reports/<run-name>/`: `results.md`, `metrics.json`, `confusion.csv`, `per_item.csv`, `failures.csv`.
+8. Writes `reports/<run-name>/`: `results.md`, `metrics.json`, `confusion.csv`, `per_item.csv`, `failures.csv`. The first three are committed for run v1. `per_item.csv` and `failures.csv` stay local, because they tie rows and quotes to the private pillars.
 
 Model choice follows `.env` (`MODEL_STRONG`, `MODEL_FAST`). A smoke run on Haiku sets `MODEL_STRONG=claude-haiku-5-5` in the environment.
 
