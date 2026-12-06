@@ -1,6 +1,8 @@
-# Thesis Monitor
+# Keystone
 
-An agent that tracks whether an investment thesis still holds after the stock is bought.
+Thesis surveillance for fundamental analysts: an agent that tracks whether an investment thesis still holds after the stock is bought.
+
+Keystone started under the working name Thesis Monitor, and the code still uses it: the repo is `thesis-monitor` and the Python package is `thesis_monitor`.
 
 An analyst pastes a thesis. The agent splits it into 3 to 5 testable beliefs, called pillars, and the analyst approves or edits them. Then, for each new SEC filing, the agent decides which pillars the filing touches, reads the relevant sections, and rates each pillar INTACT, WEAKENING or BROKEN. Every rating cites exact quotes from the filing, and the analyst is alerted only when a status changes or a rating needs a human look.
 
