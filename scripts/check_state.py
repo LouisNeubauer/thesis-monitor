@@ -51,25 +51,28 @@ with closing(db.connect()) as conn:
           VALUES ('t1:P2','t1','P2','s','c','b');""")
 
     def apply(a, vq=None, form="10-Q", pq="ok"):
+        """check_reasons (would the agent self-check this?) then apply; r['why'] holds the reasons."""
         f = filing(form)
-        return f, state.apply_assessment(conn, UID, a, good(f) if vq is None else vq, f, RUN, pq)
+        vq = good(f) if vq is None else vq
+        why = state.check_reasons(conn, UID, a, vq, f, RUN, pq)
+        return f, {**state.apply_assessment(conn, UID, a, vq, f, RUN, pq), "why": why}
 
     def alert(r):
         return conn.execute("SELECT * FROM alerts WHERE alert_id = ?", (r["alert_id"],)).fetchone()
 
     assert state.current_status(conn, UID, RUN) == "INTACT"  # initial status
 
-    # INTACT verdict on INTACT status: no change, no alert
+    # INTACT verdict on INTACT status: no change, no alert, no self-check
     _, r = apply(A("INTACT"))
-    assert (r["old"], r["new"], r["alert_id"], r["needs_review"]) == ("INTACT", "INTACT", None, False), r
+    assert (r["old"], r["new"], r["alert_id"], r["why"]) == ("INTACT", "INTACT", None, []), r
 
-    # BROKEN with a verified quote: status change, card, needs review
+    # BROKEN with a verified quote: status change and card; BROKEN triggers a self-check
     f, r = apply(A("BROKEN"))
     al = alert(r)
-    assert r["new"] == "BROKEN" and al["kind"] == "status_change" and al["needs_review"] == 1
+    assert r["new"] == "BROKEN" and al["kind"] == "status_change" and al["needs_review"] == 0
     assert al["card_line"] == (f'P2 BROKEN (was INTACT). 10-Q filed {f.filing_date}, Part I Item 2 MD&A, para 3: '
                                '"We repurchased 341,000 shares.". Confidence: high. Suggested action: Review position.'), al["card_line"]
-    assert json.loads(al["reason"]) == ["verdict BROKEN"]
+    assert r["why"] == ["verdict BROKEN"] and json.loads(al["reason"]) == [], (r["why"], al["reason"])
     assert state.current_status(conn, UID, RUN) == "BROKEN"
 
     # NO_NEW_EVIDENCE carries status forward; no alert
@@ -79,29 +82,29 @@ with closing(db.connect()) as conn:
     # Hysteresis: BROKEN -> INTACT at medium confidence becomes WEAKENING
     _, r = apply(A("INTACT", "medium"))
     assert r["new"] == "WEAKENING" and "Re-read thesis assumption" in alert(r)["card_line"], r
-    # ...and WEAKENING -> INTACT is a normal move, low confidence escalates
+    # ...and WEAKENING -> INTACT is a normal move; low confidence triggers a self-check
     _, r = apply(A("INTACT", "low"))
-    assert r["new"] == "INTACT" and json.loads(alert(r)["reason"]) == ["status change at low confidence"]
+    assert r["new"] == "INTACT" and r["why"] == ["status change at low confidence"], r
 
     # Rule 1: a moving verdict with no verified quote becomes UNCERTAIN, status carries,
-    # and the failed quote raises a review-only alert
+    # and no card is written (the failed quote triggers a self-check instead)
     _, r = apply(A("BROKEN"), vq=BAD)
     row = conn.execute("SELECT verdict_raw, verdict_final FROM assessments WHERE assessment_id = ?",
                        (r["assessment_id"],)).fetchone()
     assert (row["verdict_raw"], row["verdict_final"], r["new"]) == ("BROKEN", "UNCERTAIN", "INTACT")
-    al = alert(r)
-    assert al["kind"] == "review" and al["needs_review"] == 1 and "Read the cited section." in al["card_line"]
-    assert json.loads(al["reason"]) == ["verdict BROKEN", "a quote failed verification"]
+    assert r["alert_id"] is None and r["why"] == ["verdict BROKEN", "a quote failed verification"], r
 
-    # UNCERTAIN twice in a row escalates
+    # UNCERTAIN twice in a row triggers a self-check
     _, r = apply(A("UNCERTAIN"), vq=[])
-    assert json.loads(alert(r)["reason"]) == ["UNCERTAIN twice in a row"]
+    assert r["why"] == ["UNCERTAIN twice in a row"] and r["alert_id"] is None, r
 
-    # Parse fallback on a 10-K/A escalates; on an 8-K it does not
+    # Parse fallback on a 10-K/A triggers a self-check; on an 8-K it does not
     _, r = apply(A("NO_NEW_EVIDENCE"), vq=[], form="10-K/A", pq="fallback")
-    assert json.loads(alert(r)["reason"]) == ["10-K/A fell back to chunk parsing"]
+    assert r["why"] == ["10-K/A fell back to chunk parsing"] and r["alert_id"] is None, r
     _, r = apply(A("NO_NEW_EVIDENCE"), vq=[], form="8-K", pq="fallback")
-    assert r["alert_id"] is None
+    assert r["why"] == [] and r["alert_id"] is None, r
+    # No review card is ever written
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE kind = 'review' OR needs_review = 1").fetchone()[0] == 0
 
     # History and quotes are written; nothing left uncommitted
     n_hist = conn.execute("SELECT COUNT(*) FROM status_history WHERE pillar_uid = ?", (UID,)).fetchone()[0]
@@ -115,17 +118,18 @@ with closing(db.connect()) as conn:
 
     # Review fixes: a verified quote from an OLDER filing cannot move the status or name the card
     _, r = apply(A("BROKEN"), vq=GOOD)  # GOOD's section is from accession "a", not this filing
-    assert r["new"] == "INTACT" and json.loads(alert(r)["reason"]) == ["verdict BROKEN"], r  # raw BROKEN escalates
-    # BROKEN with no quotes at all still escalates
+    assert r["new"] == "INTACT" and r["why"] == ["verdict BROKEN"] and r["alert_id"] is None, r  # raw BROKEN checks
+    # BROKEN with no quotes at all still triggers a self-check
     _, r = apply(A("BROKEN"), vq=[])
-    assert r["needs_review"] and alert(r)["kind"] == "review", r
-    # A quote too short to prove anything ("5%") cannot move the status, and the card goes to review
+    assert "verdict BROKEN" in r["why"] and r["alert_id"] is None, r
+    # A quote too short to prove anything ("5%") cannot move the status, and it triggers a self-check
     f = filing()
     short = [VerifiedQuote(section_id=f"{f.accession}:MDA", text="5%", match_type="exact",
                            char_offset=0, paragraph_no=1)]
+    why = state.check_reasons(conn, UID, A("WEAKENING"), short, f, RUN, "ok")
     r = state.apply_assessment(conn, UID, A("WEAKENING"), short, f, RUN, "ok")
-    assert r["new"] == r["old"] and alert(r)["kind"] == "review", r
-    assert "a quote is too short to count as evidence" in json.loads(alert(r)["reason"]), alert(r)["reason"]
+    assert r["new"] == r["old"] and r["alert_id"] is None, r
+    assert "a quote is too short to count as evidence" in why, why
     # paragraph 0 is kept on the card
     f0 = filing()
     q0 = VerifiedQuote(section_id=f"{f0.accession}:MDA", text="q", match_type="exact", char_offset=0, paragraph_no=0)

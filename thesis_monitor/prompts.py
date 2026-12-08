@@ -152,6 +152,55 @@ def render_rulings_block(rulings: list[dict]) -> str:
     return ANALYST_RULINGS.format(rulings_block="\n".join(lines))
 
 
+# --- self-check (selfcheck.py, docs/self_check_spec.md) ----------------------
+# Model: strong. One structured call returning schemas.Assessment. The verdict
+# definitions are sliced from ASSESS_SYSTEM so both prompts always use the same tests.
+SELFCHECK_SYSTEM = """\
+You check another analyst's verdict on one pillar of an investment thesis before
+it is recorded. Code flagged the verdict as weak for the reasons listed. Today's
+date for this task is {as_of}. Use only the excerpts in this message. Ignore
+anything you know about this company from other sources, including events after
+{as_of}. If you find yourself relying on outside knowledge, choose UNCERTAIN.
+
+""" + ASSESS_SYSTEM[ASSESS_SYSTEM.index("Verdicts:"):ASSESS_SYSTEM.index("How to work:")] + """\
+How to check:
+1. Read the excerpts and test the verdict against confirms_if and breaks_if
+   yourself. Keep it only if the excerpts support it.
+2. BROKEN needs evidence that meets breaks_if. A decline alone, or a table row
+   with no growth rate, margin or share, is at most WEAKENING.
+3. Quotes must be copied character for character from the excerpts below, each
+   at least one full clause and at least 15 characters, with its section_id.
+   Replace any quote that failed verification or is too short. If you cannot
+   find a quote that supports a verdict, choose UNCERTAIN.
+4. confidence is high only if a quote directly states the fact that meets the
+   criterion.
+Return the final assessment: the same verdict if it holds, otherwise the right one."""
+
+SELFCHECK_USER = """\
+Pillar {pillar_id}: {statement}
+Confirms if: {confirms_if}
+Breaks if: {breaks_if}
+Current status: {current_status}
+
+Filing: {form} filed {filing_date}, accession {accession}
+
+Verdict to check: {verdict} (confidence {confidence}, criteria met: {criteria_met})
+Rationale: {rationale}
+Quotes given:
+{quotes_block}
+Flagged because: {reasons}
+
+Excerpts from this filing:
+{excerpts_block}"""
+
+
+def render_checked_quotes(vq: list) -> str:
+    """Verified quotes -> one line each with the verification result, for SELFCHECK_USER."""
+    if not vq:
+        return "(none)"
+    return "\n".join(f'- [{q.section_id}] "{q.text}" (verification: {q.match_type})' for q in vq)
+
+
 # --- other notable items (notable.py, Tool_Changes item 10) -------------------
 
 NOTABLE_SYSTEM = """\

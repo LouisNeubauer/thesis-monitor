@@ -63,6 +63,17 @@ def fake_assess(conn, thesis, p, current, filing, routed, run_id):
 route.route, assess.assess = fake_route, fake_assess
 FAIL_ON = "acc-b"
 
+from thesis_monitor import selfcheck  # noqa: E402
+CHECK_TO = None  # None: the fake self-check confirms the verdict; else the verdict it returns
+
+
+def fake_self_check(p, current, filing, a, vq, reasons, sections, run_id):
+    log.append(("self_check", filing.accession, p.pillar_id, tuple(reasons)))
+    return a if CHECK_TO is None else a.model_copy(update={"verdict": CHECK_TO})
+
+
+selfcheck.self_check = fake_self_check
+
 with closing(db.connect()) as conn:
     db.init_db(conn)
     conn.executescript("""
@@ -92,12 +103,18 @@ with closing(db.connect()) as conn:
     log.clear()
     FAIL_ON = None
     monitor.run_timeline(conn, "t1", "2023-12-31", "run")
+    # acc-b's BROKEN on a fallback-parsed 10-Q gets exactly one self-check before it is applied
     assert log == [("route", "acc-b", ["P1"]), ("assess", "acc-b", "P1", "INTACT"),
+                   ("self_check", "acc-b", "P1", ("verdict BROKEN", "10-Q fell back to chunk parsing")),
                    ("route", "acc-c", ["P1", "P2"]), ("assess", "acc-c", "P1", "BROKEN")], log
     st = conn.execute("SELECT new_status FROM status_history WHERE accession='acc-b' AND pillar_uid='t1:P1'").fetchone()
-    assert st["new_status"] == "BROKEN"
-    al = conn.execute("SELECT reason FROM alerts WHERE accession='acc-b'").fetchone()
-    assert "10-Q fell back to chunk parsing" in json.loads(al["reason"]), al["reason"]  # parse_quality passed through
+    assert st["new_status"] == "BROKEN"  # confirmed by the self-check, so the status moves
+    al = conn.execute("SELECT kind, needs_review, reason FROM alerts WHERE accession='acc-b'").fetchone()
+    assert json.loads(al["reason"]) == ["verdict BROKEN", "10-Q fell back to chunk parsing",
+                                        "self-check: confirmed BROKEN"], al["reason"]
+    assert (al["kind"], al["needs_review"]) == ("status_change", 0)
+    tr = conn.execute("SELECT n_tool_calls, tool_trace FROM assessments WHERE accession='acc-b'").fetchone()
+    assert tr["n_tool_calls"] == 1 and json.loads(tr["tool_trace"])[-1]["tool"] == "self_check", tuple(tr)
 
     # Run 3: nothing left to do
     log.clear()
@@ -153,13 +170,27 @@ with closing(db.connect()) as conn:
     monitor.run_timeline(conn, "t1", "2023-12-31", "pricey")  # a new call gets a new $2
     assert [e[1] for e in log if e[0] == "route"] == ["acc-b"], log
 
-    # A filing with no sections: no router call, carry forward, review alert on a 10-Q
+    # A filing with no sections: no router call, carry forward, failure logged, no card
     route.route = fake_route
     SECS["acc-c"] = []
     log.clear()
     monitor.run_timeline(conn, "t1", "2023-12-31", "nosec")
     assert [e[1] for e in log if e[0] == "route"] == ["acc-a", "acc-b"], log
-    rows = conn.execute("SELECT kind, reason FROM alerts WHERE run_id='nosec' AND accession='acc-c'").fetchall()
-    assert len(rows) == 3 and all(r["kind"] == "review" and "no parsed sections" in r["reason"] for r in rows)
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE run_id='nosec' AND accession='acc-c'").fetchone()[0] == 0
+    n_hist = conn.execute("SELECT COUNT(*) FROM status_history WHERE run_id='nosec' AND accession='acc-c'").fetchone()[0]
+    assert n_hist == 3, n_hist  # every approved pillar carried forward
     assert conn.execute("SELECT COUNT(*) FROM failures WHERE run_id='nosec' AND category='no_sections'").fetchone()[0] == 1
+
+    # A self-check that downgrades BROKEN to UNCERTAIN: one check, the status does not move, no card
+    CHECK_TO = "UNCERTAIN"
+    log.clear()
+    monitor.run_timeline(conn, "t1", "2023-12-31", "down")
+    assert [e[1] for e in log if e[0] == "self_check"] == ["acc-b"], log
+    st = conn.execute("SELECT new_status FROM status_history WHERE run_id='down' AND accession='acc-b'"
+                      " AND pillar_uid='t1:P1'").fetchone()
+    assert st["new_status"] == "INTACT", st["new_status"]
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE run_id='down'").fetchone()[0] == 0
+
+    # No run ever writes a review card
+    assert conn.execute("SELECT COUNT(*) FROM alerts WHERE kind='review' OR needs_review=1").fetchone()[0] == 0
 print("CHECK PASSED")

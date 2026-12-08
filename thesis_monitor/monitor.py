@@ -1,5 +1,6 @@
 """Orchestrator (docs/spec.md 6.3): replay a position's filings in date order.
-For each filing: route, then for each touched pillar assess, verify and apply.
+For each filing: route, then for each touched pillar assess, verify, self-check a weak
+verdict (docs/self_check_spec.md) and apply.
 
 CLI:  python -m thesis_monitor.monitor --thesis <thesis_id> --until 2024-06-15 [--run-id app]
 """
@@ -8,7 +9,7 @@ import json
 import uuid
 from contextlib import closing
 
-from thesis_monitor import assess, config, db, notable, route, state
+from thesis_monitor import assess, config, db, notable, route, selfcheck, state
 from thesis_monitor.schemas import FilingRecord, Pillar
 
 FAR_FUTURE = "9999-12-31"
@@ -62,10 +63,9 @@ def _record_failure(conn, run_id: str, category: str, pillar_uid: str, accession
 
 def _no_sections(conn, thesis_id: str, todo: list[Pillar], filing: FilingRecord, run_id: str,
                  parse_quality: str) -> None:
-    """Nothing to read: no router call. Statuses carry forward, the failure is logged, and
-    for a 10-K/10-Q each pillar gets a review alert, since a missed one could hide evidence."""
+    """Nothing to read: no router call. Statuses carry forward and the failure is logged
+    in `failures` (no review card: there is no evidence for anyone to judge)."""
     _record_failure(conn, run_id, "no_sections", None, filing.accession, f"parse_quality={parse_quality}")
-    major = filing.form.split("/")[0] in ("10-K", "10-Q")
     with conn:
         for p in todo:
             uid = f"{thesis_id}:{p.pillar_id}"
@@ -73,15 +73,6 @@ def _no_sections(conn, thesis_id: str, todo: list[Pillar], filing: FilingRecord,
             conn.execute("INSERT INTO status_history (run_id, pillar_uid, as_of, accession, old_status,"
                          " new_status, assessment_id, changed) VALUES (?, ?, ?, ?, ?, ?, NULL, 0)",
                          (run_id, uid, filing.filing_date, filing.accession, cur, cur))
-            if major:
-                reason = f"{filing.form} has no parsed sections"
-                conn.execute(
-                    "INSERT INTO alerts (alert_id, run_id, pillar_uid, accession, as_of, old_status,"
-                    " new_status, kind, needs_review, reason, card_line) VALUES (?, ?, ?, ?, ?, ?, ?, 'review', 1, ?, ?)",
-                    (uuid.uuid4().hex, run_id, uid, filing.accession, filing.filing_date, cur, cur,
-                     json.dumps([reason]),
-                     f"{p.pillar_id} review: {reason}. {filing.form} filed {filing.filing_date}. "
-                     f"Suggested action: {state.REVIEW_ACTION}"))
 
 
 def process_filing(conn, thesis_id: str, accession: str, run_id: str) -> list[dict]:
@@ -130,18 +121,32 @@ def process_filing(conn, thesis_id: str, accession: str, run_id: str) -> list[di
         conn.commit()  # llm.py logs on its own connection; never call it with a write open
         try:
             a, trace = assess.assess(conn, thesis, p, current, filing, routed, run_id)
+            n_tools = len(trace)  # tool calls only; the self-check entry below is not one
             vq = verify.verify_assessment(conn, a)
+            reasons = state.check_reasons(conn, uid, a, vq, filing, run_id, parse_quality)
+            checked = None
+            if reasons:  # weak verdict: the agent re-checks it once instead of asking a person
+                cited = [by_id[s] for s in dict.fromkeys(q.section_id for q in vq) if s in by_id]
+                first = a.verdict
+                a = selfcheck.self_check(p, current, filing, a, vq, reasons, cited or routed, run_id)
+                vq = verify.verify_assessment(conn, a)
+                checked = f"self-check: {first} -> {a.verdict}" if a.verdict != first else f"self-check: confirmed {first}"
+                trace.append({"tool": "self_check", "args": {"reasons": reasons, "first_verdict": first},
+                              "n_results": 1})
             result = state.apply_assessment(conn, uid, a, vq, filing, run_id, parse_quality)
         except Exception as e:  # one pillar's failure must not stop the others
             conn.rollback()
             _record_failure(conn, run_id, "assess_error", uid, accession, repr(e))
             changes.append({"pillar_id": p.pillar_id, "error": repr(e)})
             continue
-        with conn:  # the trace is not part of apply_assessment's signature; store it here
+        with conn:  # trace and self-check outcome are not in apply_assessment's signature; store here
             conn.execute("UPDATE assessments SET n_tool_calls = ?, tool_trace = ?, model = ?"
                          " WHERE assessment_id = ?",
-                         (len(trace), json.dumps(trace), config.MODEL_STRONG, result["assessment_id"]))
-        changes.append({"pillar_id": p.pillar_id, "verdict": a.verdict, **result})
+                         (n_tools, json.dumps(trace), config.MODEL_STRONG, result["assessment_id"]))
+            if checked and result["alert_id"]:
+                conn.execute("UPDATE alerts SET reason = ? WHERE alert_id = ?",
+                             (json.dumps(reasons + [checked]), result["alert_id"]))
+        changes.append({"pillar_id": p.pillar_id, "verdict": a.verdict, "self_check": checked, **result})
     return changes
 
 
@@ -182,10 +187,12 @@ def run_timeline(conn, thesis_id: str, until: str, run_id: str) -> None:
         for c in failed:
             print(f"  {c['pillar_id']}: FAILED {c['error']}")
         for c in ok:
+            if c["self_check"]:
+                print(f"    {c['pillar_id']} {c['self_check']}")
             if c["alert_id"]:
                 line = conn.execute("SELECT card_line FROM alerts WHERE alert_id = ?",
                                     (c["alert_id"],)).fetchone()["card_line"]
-                print(f"  {'*' if c['needs_review'] else ' '} {line}")
+                print(f"    {line}")
         if failed:
             print("Stopped so status stays in date order; rerun to resume.")
             return
