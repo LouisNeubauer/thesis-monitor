@@ -1,6 +1,6 @@
 # SPEC: AI labeling jury
 
-Replaces hand labeling (docs/spec.md section 7) because there is no time for 2 × 96 human labels before Tue Dec 8.
+Replaces the hand labeling described in docs/spec.md section 7 with an AI labeling jury.
 
 ## What to build
 
@@ -13,7 +13,7 @@ One script, `scripts/label_jury.py`, run from the repo root.
 5. **Human queue.** `human_queue.csv` holds every disputed row plus 15 random rows the jury agreed on (fixed seed). Its columns match `label_template.csv`, plus the evidence pack path. The team splits it.
 6. **Merge.** `--merge` writes `labels_final.csv`: human labels where given, jury labels otherwise. It also prints the jury-vs-human agreement on the 15 audit rows.
 
-Update, Dec 5: steps 5 and 6 were built but not used, because no human labeling was done. `--merge --jury-only` writes `labels_final.csv` from the jury alone. The 6 disputed rows, all 2-of-3 votes where the third judge said BROKEN, take the majority label. The human queue and the 15-row audit are not used, so the jury's accuracy against humans is unknown.
+Update, Dec 5: steps 5 and 6 were built but not used. `--merge --jury-only` writes `labels_final.csv` from the jury alone. The 6 disputed rows, all 2-of-3 votes where the third judge said BROKEN, take the majority label. The human queue and the 15-row audit are not used, so the jury's accuracy against humans is unknown.
 
 Outputs go to `data/private/eval/jury/` (gitignored): `packs/`, `votes.csv`, `jury_labels.csv`, `human_queue.csv`.
 

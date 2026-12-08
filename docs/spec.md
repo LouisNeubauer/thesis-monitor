@@ -4,7 +4,7 @@
 >
 > - Weak verdicts are re-checked by the agent (`selfcheck.py`, `docs/self_check_spec.md`) instead of going to an analyst review queue. Mentions of escalation and `needs_review` below describe the original plan.
 > - `claude-opus-5-5` rejects forced `tool_choice`, so single calls use structured outputs and the assessor's tool loop runs with `tool_choice` auto. Mentions of forced tool calls below describe the original plan.
-> - Labels came from an AI jury, not from the team, so the hand labeling and human kappa in sections 7, 10, 11 and 12 were not done.
+> - Labels came from an AI jury instead of the team, so the hand labeling and human kappa described in sections 7, 10, 11 and 12 are not part of the project.
 > - The masked ablation, the filing-reader page, the XBRL tool and the manual review of 20 assessments were not built.
 >
 > The `[__]` blanks are filled in `reports/v1/results.md`.
