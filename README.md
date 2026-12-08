@@ -48,7 +48,7 @@ Code layout: `thesis_monitor/` has one module per step, `app/` is the Streamlit 
 
 We replayed one year of real filings for 5 companies in date order, as if live.
 
-The answer key covers 5 companies with 4 pillars each, checked at the end of 4 quarters: 80 checks. For each check, three AI judges (Claude Sonnet) read that quarter's filings with company names hidden and voted. The majority vote is the answer: 39 on track, 24 weakening, 15 broken and 2 with no news. At least 2 of 3 judges agreed on every check.
+The answer key covers 5 companies with 4 pillars each, checked at the end of 4 quarters: 80 checks. For each check, three AI judges (Claude Sonnet) read excerpts of about 3,000 words from that quarter's filings, with company names hidden, and voted. The majority vote is the answer: 39 on track, 24 weakening, 15 broken and 2 with no news. At least 2 of 3 judges agreed on every check.
 
 Keystone is compared with two simple alternatives. The keyword rule searches instead of reading: each pillar gets a few words chosen in advance (for the Costco pillar, that could be "comparable sales"), and the rule counts how often one appears within 30 words of a negative word such as "decline" or "loss". Never means on track, once or twice means weakening, three or more times means broken. The other alternative always answers "on track".
 
