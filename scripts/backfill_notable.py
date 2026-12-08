@@ -34,14 +34,18 @@ def main(dry_run: bool, budget: float) -> None:
             for f in filings:
                 if dry_run:
                     continue
-                if monitor.run_cost(conn, NOTES_RUN) > budget:  # stop before the budget is passed
+                if monitor.run_cost(conn, NOTES_RUN) >= budget:  # stop once the budget is reached
                     raise SystemExit(f"Budget of ${budget:.2f} reached. Rerun to continue where it stopped.")
                 sections = retrieval.sections_for_filing(conn, f.accession)
                 if not sections or retrieval.parse_quality_for(conn, f.accession) == "failed":
                     continue  # nothing to read, as in monitor.py
-                items = notable.note_filing(conn, thesis_id, f, sections, pillars, NOTES_RUN)
+                try:
+                    items = notable.note_filing(conn, thesis_id, f, sections, pillars, NOTES_RUN)
+                except Exception as e:  # an API error or invalid output: skip this filing, keep going
+                    print(f"{thesis_id} {f.accession}: skipped ({e})")
+                    continue
                 found += len(items or [])
-            print(f"{thesis_id}: {len(filings)} filings to read" + ("" if dry_run else f", {found} new items kept"))
+            print(f"{thesis_id}: {len(filings)} filings in the window" + ("" if dry_run else f", {found} new items kept"))
         if not dry_run:
             print(f"Spent ${monitor.run_cost(conn, NOTES_RUN):.2f} in total on run {NOTES_RUN}.")
 

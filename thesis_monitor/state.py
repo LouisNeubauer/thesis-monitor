@@ -14,6 +14,17 @@ ACTIONS = {"INVALIDATED": "Review position.",
 MIN_QUOTE_CHARS = 15
 
 
+def require_current_names(conn) -> None:
+    """Stop if the database still holds a status from before the rename. Mixing old and new
+    names would skip the status rules below and crash the app."""
+    marks = ",".join("?" * len(MOVES))
+    row = conn.execute(f"SELECT new_status FROM status_history WHERE new_status NOT IN ({marks}) LIMIT 1",
+                       tuple(MOVES)).fetchone()
+    if row:
+        raise RuntimeError(f"The database holds the status {row[0]!r}, from before the statuses were renamed. "
+                           "Run once:  python -m scripts.migrate_terms")
+
+
 def current_status(conn, pillar_uid: str, run_id: str) -> str:
     row = conn.execute("SELECT new_status FROM status_history WHERE pillar_uid = ? AND run_id = ?"
                        " ORDER BY id DESC LIMIT 1", (pillar_uid, run_id)).fetchone()

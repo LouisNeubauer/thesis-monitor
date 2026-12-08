@@ -65,8 +65,10 @@ def chart(counts: dict, run_name: str) -> str:
                      f'fill="{INK}">{label}</text>')
     judges_quiet = counts["human"].get("NO_NEW_EVIDENCE", 0)
     keystone_quiet = counts["agent"].get("UNCERTAIN", 0) + counts["agent"].get("NO_NEW_EVIDENCE", 0)
+    keystone_why = " or ".join(word for key, word in (("UNCERTAIN", "uncertain"), ("NO_NEW_EVIDENCE", "no new evidence"))
+                               if counts["agent"].get(key)) or "none"
     parts.append(f'<text x="{LEFT}" y="{H - 34}" font-size="12" fill="{MUTED}">Not shown: the judges gave no '
-                 f'status on {judges_quiet} checks (no new evidence) and Keystone on {keystone_quiet} (uncertain).</text>')
+                 f'status on {judges_quiet} checks (no new evidence) and Keystone on {keystone_quiet} ({keystone_why}).</text>')
     parts.append(f'<text x="{LEFT}" y="{H - 16}" font-size="12" fill="{MUTED}">The judges are an AI too, so the '
                  f'bars compare two AIs. Neither set of bars is a human answer.</text>')
     parts.append("</svg>")

@@ -7,18 +7,22 @@ Run it once after pulling the rename, from the repo root:
     .venv/bin/python -m scripts.migrate_terms
 
 It rewrites the SQLite database (config.DB_PATH) and, if you have them, the private
-label files in data/private/eval/. Each file is copied to a backup next to it first,
-and only files that still hold an old name are touched, so running it twice is safe.
+label files in data/private/eval/. Each file it changes is first copied to a backup
+next to it, named with the time of the run. Only files that still hold an old name
+are touched, so running it twice is safe.
 Filing text and quotes are never changed.
 """
 import csv
 import re
 import shutil
 from contextlib import closing
+from datetime import datetime
 from pathlib import Path
 
 from eval.dataset import EVAL_DIR
 from thesis_monitor import config, db
+
+STAMP = datetime.now().strftime("%Y%m%dT%H%M%S")  # in every backup name, so a later run never overwrites one
 
 # The only place the old names still appear in the code.
 NEW = {"BROKEN": "INVALIDATED", "WEAKENING": "TO_REVIEW", "INTACT": "ON_TRACK",
@@ -77,7 +81,7 @@ def migrate_csv(path: Path) -> int:
             changed += new != row[column]
             row[column] = new
     if changed:
-        shutil.copy2(path, path.with_name(path.name + ".bak"))
+        shutil.copy2(path, path.with_name(f"{path.name}.{STAMP}.bak"))
         with path.open("w", newline="") as f:
             writer = csv.DictWriter(f, fieldnames=header)
             writer.writeheader()
@@ -88,25 +92,22 @@ def migrate_csv(path: Path) -> int:
 def main() -> None:
     db_path = Path(config.DB_PATH)
     if db_path.exists():
-        backup = db_path.with_name(db_path.stem + ".before-rename.db")
-        made_backup = not backup.exists()  # never overwrite an earlier backup
-        if made_backup:
-            shutil.copy2(db_path, backup)
+        backup = db_path.with_name(f"{db_path.stem}.before-rename-{STAMP}.db")
+        shutil.copy2(db_path, backup)
         with closing(db.connect()) as conn:
             changed = migrate_db(conn)
         if changed:
             print(f"{db_path}: {changed} values renamed (backup: {backup.name})")
         else:
-            if made_backup:
-                backup.unlink()  # nothing changed, so the copy is not needed
+            backup.unlink()  # nothing changed, so the copy is not needed
             print(f"{db_path}: nothing to rename")
     for path in sorted(EVAL_DIR.rglob("*.csv")) if EVAL_DIR.exists() else []:
         n = migrate_csv(path)
         if n:
-            print(f"{path.relative_to(EVAL_DIR)}: {n} values renamed (backup: {path.name}.bak)")
+            print(f"{path.relative_to(EVAL_DIR)}: {n} values renamed (backup: {path.name}.{STAMP}.bak)")
     guide = EVAL_DIR / "labeling_guide.md"
     if guide.exists() and OLD.search(guide.read_text()):
-        shutil.copy2(guide, guide.with_name(guide.name + ".bak"))
+        shutil.copy2(guide, guide.with_name(f"{guide.name}.{STAMP}.bak"))
         guide.write_text(rename(guide.read_text()))
         print("labeling_guide.md: renamed")
 

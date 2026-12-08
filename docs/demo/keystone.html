@@ -683,7 +683,8 @@ function render() {
 
 // What the analyst and PM record (rulings and their reasons, comments, missed findings) is kept in this
 // browser, and the "Feedback log" button downloads it as one JSON file.
-const STORE = 'keystone-record-v1';
+// v2: records saved by the earlier page use the old status names, so they are not loaded.
+const STORE = 'keystone-record-v2';
 const KEPT = ['feedback', 'fbAt', 'corr', 'done', 'thread', 'added', 'role'];
 
 class Component extends DCLogic {
@@ -1069,7 +1070,7 @@ class Component extends DCLogic {
           sources: cards.slice(0, 3).map(src), actions: [{ label: 'Open ' + co.company, go: goPos(co.ticker) }, ...(cards[0] ? [{ label: 'Open the latest update', go: goCard(cards[0].key) }] : [])],
           followups: [moved ? 'Why did ' + co.company + ' ' + NAMES[co.ticker][moved.id].toLowerCase() + ' move?' : 'What needs my review?', 'Which pillars are invalidated or to review?'] };
       }
-      if (/invalid|to review|flagged|worst|problem|bad/.test(ql)) {
+      if (/invalid|pillars?\b.*\bto review|risk|flagged|worst|problem|bad/.test(ql)) {
         const rows = DATA.flatMap((p) => p.pillars.filter((x) => x.status !== 'ON_TRACK').map((x) => ({ p, x }))).sort((a, b) => (a.x.status === 'INVALIDATED' ? 0 : 1) - (b.x.status === 'INVALIDATED' ? 0 : 1));
         return { text: rows.filter((r) => r.x.status === 'INVALIDATED').length + ' pillars ended the year invalidated and ' + rows.filter((r) => r.x.status === 'TO_REVIEW').length + ' to review:\n' + rows.map((r) => '• ' + r.p.company + ', ' + r.x.id + ' ' + NAMES[r.p.ticker][r.x.id] + ': ' + L[r.x.status].toLowerCase()).join('\n'),
           actions: [{ label: 'Open Positions', go: goView('position') }], followups: rows.slice(0, 2).map((r) => 'Why did ' + r.p.company + ' ' + NAMES[r.p.ticker][r.x.id].toLowerCase() + ' move?') };

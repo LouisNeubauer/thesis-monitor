@@ -18,7 +18,7 @@ from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
-from thesis_monitor import db, monitor, retrieval
+from thesis_monitor import db, monitor, retrieval, state
 from thesis_monitor import filings as filings_module
 from thesis_monitor.config import REPO_ROOT
 
@@ -81,10 +81,14 @@ def per_thesis(agent: dict, human: dict) -> dict:
     return out
 
 
+# How each label is written in the report, which people read (the code names stay in the CSV files).
+WORDS = {"ON_TRACK": "on track", "TO_REVIEW": "to review", "INVALIDATED": "invalidated",
+         "NO_NEW_EVIDENCE": "no new evidence", "UNCERTAIN": "uncertain"}
+
 EXAMPLE_KINDS = (  # (title, judges' label, agent label)
-    ("Caught: judges INVALIDATED, Keystone INVALIDATED", "INVALIDATED", "INVALIDATED"),
-    ("Over-called: judges TO_REVIEW, Keystone INVALIDATED", "TO_REVIEW", "INVALIDATED"),
-    ("Missed: judges TO_REVIEW, Keystone ON_TRACK", "TO_REVIEW", "ON_TRACK"),
+    ("Match: judges invalidated, Keystone invalidated", "INVALIDATED", "INVALIDATED"),
+    ("Extra flag: judges to review, Keystone invalidated", "TO_REVIEW", "INVALIDATED"),
+    ("Miss: judges to review, Keystone on track", "TO_REVIEW", "ON_TRACK"),
 )
 
 
@@ -181,6 +185,7 @@ def run(split: str, run_name: str, budget: float, limit: int | None,
     try:
         with closing(db.connect()) as conn:
             db.init_db(conn)
+            state.require_current_names(conn)
             for t in theses:
                 cik = _cik(conn, t)
                 if not retrieval.filings_for(conn, cik, as_of=t.window_end, start=t.thesis_date):
@@ -317,14 +322,14 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
         ("Same count, keeping each pillar's last rating through quiet quarters",
          _of(a["status_agreement"]["agreement"], a["status_agreement"]["n"])),
         ("Kappa for that count", _num(a["status_agreement"]["kappa"])),
-        ("Checks the judges called INVALIDATED", str(n_judges_invalidated)),
-        ("...of which Keystone also said INVALIDATED", str(both_invalidated)),
-        ("...of which Keystone said at least TO_REVIEW", str(at_least_to_review)),
-        ("Checks Keystone called INVALIDATED", str(keystone.get("INVALIDATED", 0))),
+        ("Checks the judges called invalidated", str(n_judges_invalidated)),
+        ("...of which Keystone also said invalidated", str(both_invalidated)),
+        ("...of which Keystone said at least to review", str(at_least_to_review)),
+        ("Checks Keystone called invalidated", str(keystone.get("INVALIDATED", 0))),
         ("...of which the judges did not (extra flags)", str(keystone.get("INVALIDATED", 0) - both_invalidated)),
         ("Rating changes per company per quarter", _num(a["alert_volume"]["per_position_quarter"])),
         ("...of which the judges made no such change", _num(a["false_alerts"]["false_per_position_quarter"])),
-        ("Checks Keystone answered UNCERTAIN", _of(a["abstention_rate"], n_checks)),
+        ("Checks Keystone answered uncertain", _of(a["abstention_rate"], n_checks)),
         ("Checks with news where Keystone read the filing",
          _of(a["routing_recall"]["recall"], a["routing_recall"]["n"])),
         ("Quotes found word for word in the filing they cite",
@@ -360,11 +365,11 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
         "",
         "## Keystone against the AI judges",
         "",
-        f"{n_checks} checks. The judges said ON_TRACK {judges.get('ON_TRACK', 0)} times, TO_REVIEW "
-        f"{judges.get('TO_REVIEW', 0)}, INVALIDATED {judges.get('INVALIDATED', 0)} and NO_NEW_EVIDENCE "
-        f"{judges.get('NO_NEW_EVIDENCE', 0)}. Keystone said ON_TRACK {keystone.get('ON_TRACK', 0)} times, TO_REVIEW "
-        f"{keystone.get('TO_REVIEW', 0)}, INVALIDATED {keystone.get('INVALIDATED', 0)}, NO_NEW_EVIDENCE "
-        f"{keystone.get('NO_NEW_EVIDENCE', 0)} and UNCERTAIN {keystone.get('UNCERTAIN', 0)}.",
+        f"{n_checks} checks. The judges said on track {judges.get('ON_TRACK', 0)} times, to review "
+        f"{judges.get('TO_REVIEW', 0)}, invalidated {judges.get('INVALIDATED', 0)} and no new evidence "
+        f"{judges.get('NO_NEW_EVIDENCE', 0)}. Keystone said on track {keystone.get('ON_TRACK', 0)} times, to review "
+        f"{keystone.get('TO_REVIEW', 0)}, invalidated {keystone.get('INVALIDATED', 0)}, no new evidence "
+        f"{keystone.get('NO_NEW_EVIDENCE', 0)} and uncertain {keystone.get('UNCERTAIN', 0)}.",
         "",
         "| Question | Keystone |",
         "|---|---|",
@@ -372,14 +377,14 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
         "",
         "How to read it:",
         "",
-        "- A match means Keystone and the judges gave the same answer for a check: ON_TRACK, TO_REVIEW, INVALIDATED "
-        "or NO_NEW_EVIDENCE.",
+        "- A match means Keystone and the judges gave the same answer for a check: on track, to review, "
+        "invalidated or no new evidence.",
         "- Kappa removes the agreement two raters would reach by luck, given how often each answer appears.",
-        "- Quiet quarters are quarters where a rater has nothing new to say about a pillar (NO_NEW_EVIDENCE or "
-        "UNCERTAIN). The \"last rating\" rows keep the pillar's previous rating there instead of counting the "
+        "- Quiet quarters are quarters where a rater has nothing new to say about a pillar (no new evidence or "
+        "uncertain). The \"last rating\" rows keep the pillar's previous rating there instead of counting the "
         "quiet answer.",
-        "- The INVALIDATED rows read in both directions: how many of the judges' INVALIDATED checks Keystone also called "
-        "INVALIDATED, and how many of Keystone's INVALIDATED calls the judges did not make.",
+        "- The invalidated rows read in both directions: how many of the judges' invalidated checks Keystone also "
+        "called invalidated, and how many of Keystone's invalidated calls the judges did not make.",
         "- Rating changes are counted once per pillar per quarter, over every company and quarter scored. The "
         "row under it counts the changes the judges did not make that quarter.",
         "- A quote found in the filing shows the evidence is real. It does not show that the quote supports "
@@ -415,9 +420,9 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
             "Each row is the judges' answer and each column is Keystone's answer for the same check. The diagonal, "
             "from top left to bottom right, counts the checks where they agree; every other cell is a disagreement.",
             "",
-            "| Judges \\ Keystone | " + " | ".join(AGENT_LABELS) + " |",
+            "| Judges \\ Keystone | " + " | ".join(WORDS[x] for x in AGENT_LABELS) + " |",
             "|---|" + "---|" * len(AGENT_LABELS),
-            *[f"| {lab} | " + " | ".join(str(confusion[lab][x]) for x in AGENT_LABELS) + " |"
+            *[f"| {WORDS[lab]} | " + " | ".join(str(confusion[lab][x]) for x in AGENT_LABELS) + " |"
               for lab in HUMAN_LABELS],
             "",
         ]

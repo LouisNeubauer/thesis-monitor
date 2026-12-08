@@ -29,6 +29,7 @@ ABBR = {"ON_TRACK": "O", "TO_REVIEW": "R", "INVALIDATED": "I"}  # On track, to R
 st.set_page_config(page_title="Thesis Monitor", layout="wide")
 conn = db.connect()
 db.init_db(conn)
+state.require_current_names(conn)
 
 
 def theses():

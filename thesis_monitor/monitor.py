@@ -203,6 +203,7 @@ def run_timeline(conn, thesis_id: str, until: str, run_id: str) -> None:
     fills the gap. Also stops once this call has spent BUDGET_USD (llm_calls tokens)."""
     from thesis_monitor import retrieval  # Workstream A
 
+    state.require_current_names(conn)
     thesis = _thesis(conn, thesis_id)
     wanted = _uids(thesis_id, _approved_pillars(conn, thesis_id))
     if not wanted:

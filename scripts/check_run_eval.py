@@ -1,6 +1,7 @@
 """Check for eval/run_eval.py with no model calls. Needs labels_final.csv, the
 frozen pillars and ingested filings in data/ (a thesis with no stored filings
-would be fetched from EDGAR). Writes test rows under run id eval-check.
+would be fetched from EDGAR). Writes test rows under run id eval-check, and
+rewrites the automatic failure rows of run eval-v1 (same content each time).
 Run from the repo root:  .venv/bin/python -m scripts.check_run_eval
 """
 import csv
@@ -52,8 +53,8 @@ with tempfile.TemporaryDirectory() as d:
     #    Where run v1 is stored, every labeled row of the test theses is scored.
     out = R.run("test", "v1", budget=0, limit=None, reports_dir=Path(d))
     m = json.loads((out / "metrics.json").read_text())
-    if m["scored_theses"]:
-        test_ids = {t.thesis_id for t in load_theses(split="test")}
+    test_ids = {t.thesis_id for t in load_theses(split="test")}
+    if set(m["scored_theses"]) == test_ids:
         n_labels = sum(1 for x in load_labels(EVAL_DIR / "labels_final.csv") if x.thesis_id in test_ids)
         with (out / "per_item.csv").open() as f:
             assert sum(1 for _ in csv.DictReader(f)) == n_labels == m["agent"]["agreement"]["n"]
