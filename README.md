@@ -19,27 +19,27 @@ each new filing, in date order:
         -> verify quotes (code) -> update status, raise card (code) -> analyst reviews
 ```
 
-- Decompose turns the thesis into 3 to 5 pillars, each with what would prove it right and what would prove it wrong. Nothing is monitored until the analyst approves them.
-- For each filing, route picks the pillars it touches, and assess rates each one intact, weakening or broken with 1 to 3 quotes. It never sees anything dated after the filing.
-- A status moves only on a quote found word for word in the filing. Every model call and its cost is logged, and the analyst works in a Streamlit app.
+- Decompose turns the thesis into 3 to 5 pillars, and nothing is monitored until the analyst approves them. For each filing, route picks the pillars it touches and assess rates each one with 1 to 3 quotes, never seeing anything dated later.
+- A status moves only on a quote found word for word in the filing. The analyst works in a Streamlit app.
 
-To see what the analyst sees without installing anything, download [`docs/demo/keystone.html`](docs/demo/keystone.html) and open it in a browser. It replays our runs: agree or disagree with each card, preview the filing text behind every quote, and see what changed in each company's risk factors.
+To try it without installing anything, download [`docs/demo/keystone.html`](docs/demo/keystone.html) and open it in a browser.
 
 ## Results
 
-We fed Keystone a year of real filings for 5 companies (318 filings), one at a time, as if live. Every 3 months a panel of three AI judges (Claude Sonnet) decided whether each pillar held, was weakening or had broken: 80 decisions, used as the answer key. The baseline is a keyword rule that raises an alert whenever a filing mentions a word picked for a pillar, whether the news is good or bad.
+We fed Keystone a year of real filings for 5 companies (318 filings), one at a time, as if live, and compared it with a simple keyword rule.
 
-| | Keystone | Keyword rule |
+**How each tool decides a pillar is in trouble.** Keystone reads each filing like an analyst would and quotes the sentence behind its call. The keyword rule doesn't read; it searches. Each pillar gets a few words chosen in advance, such as "comparable sales". The rule counts how often one appears within 30 words of a negative word such as "decline", "lower" or "loss": never means on track, once or twice weakening, three times or more broken. So "comparable sales rose 6%, despite lower gas prices" counts as bad news.
+
+**The answer key.** Every 3 months, three AI judges (Claude Sonnet) read the same filings and decided whether each pillar was on track, weakening or broken: 80 decisions in all.
+
+| Question | Keystone | Keyword rule |
 |---|---|---|
-| Same answer as the judges | 72% | 29% |
-| Broken pillars caught, like a smoke detector catching real fires | 15 of 15 | 8 of 15 |
-| "Broken" warnings the judges agreed with, like a car alarm going off for real break-ins | 15 of 24 (6 in 10) | 8 of 49 (1 in 6) |
-| Quotes found word for word in the filing | 432 of 432 | n/a |
+| Out of 80 decisions, how often did the tool give the judges' answer? | 58 (72%) | 23 (29%) |
+| The judges found 15 cases where a pillar had broken. How many did the tool catch? | All 15 | 8 |
+| When the tool said "broken", how often did the judges agree? | 15 of 24 (about 6 in 10) | 8 of 49 (about 1 in 6) |
+| Were the quotes it gave as proof really in the filing? | Yes, all 432 | It quotes nothing |
 
-- **Fewer interruptions.** A feed of every new filing sent 317 alerts in a year for these companies (73 without one company's routine daily notices). Keystone sent 59, about one a month per company, each naming the pillar and the reason.
-- **Low cost.** $4.27 per company per year on Opus, about $130 for an analyst covering 30 companies.
-
-Rollout would start in shadow mode: a few analysts for one quarter, next to their usual thesis review. Full report: `reports/v1/results.md`.
+So Keystone missed none of the real problems, and most of its warnings were justified; the keyword rule missed about half and raised 41 false alarms. Keystone also sent 59 alerts in the year, about one a month per company, against 317 from a feed of every new filing (73 without one company's routine daily notices). It cost $4.27 per company per year on Opus, about $130 for 30 companies. Full report: `reports/v1/results.md`.
 
 ## Limitations
 
