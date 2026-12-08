@@ -104,3 +104,32 @@ def test_skips_a_previous_filing_without_risk_factors():
     _add(conn, "q1", "10-Q", "2024-05-02", None)  # parsed without an Item 1A
     _add(conn, "q2", "10-Q", "2024-08-01", " ".join([A, B, NEW]))
     assert compare.compare_risk_factors(conn, "1", "q2", as_of="2024-08-01")["prev_accession"] == "k1"
+
+
+def test_page_headers_are_not_changes():
+    # Nicolas, GoDaddy and Etsy: "60 Table of Contents" -> "65 Table of Contents" and page numbers
+    # inside sentences made text that only moved to another page count as reworded.
+    old = A + " 57 Table of Contents " + B + "\n12\n" + C + "\nGoDaddy Inc. | Form 10-Q | 30\n" + D
+    k = B.index(" ", 50)  # a page break in the middle of a sentence, between two words
+    new = "60 Table of Contents " + A + " " + B[:k] + " 27 Table of Contents " + B[k + 1:] + " " + C + "\n\n" + D
+    assert diff(old, new) == {"added": [], "removed": [], "reworded": []}
+    # a number that is part of the text stays
+    assert "27 states" in compare.sentences("We operate in 27 states and Canada.")[0]
+
+
+def test_a_stub_10q_is_skipped_as_the_comparison():
+    # Nicolas, Costco/Fortrea/News Corp/PENN: a 10-K compared with a "no material changes" 10-Q
+    # showed its whole section as added. Look further back for a full-length section instead.
+    conn = _conn()
+    stub = "There have been no material changes in our risk factors since our last annual report."
+    _add(conn, "k1", "10-K", "2022-10-05", " ".join([A, B, C, D]))
+    _add(conn, "q1", "10-Q", "2023-03-01", stub)
+    _add(conn, "q2", "10-Q", "2023-06-01", stub)
+    _add(conn, "k2", "10-K", "2023-10-04", " ".join([A, B2, C, D]))
+    r = compare.compare_risk_factors(conn, "1", "k2", as_of="2023-10-04")
+    assert r["prev_accession"] == "k1" and r["n_reworded"] == 1 and r["n_added"] == 0
+    # with no full-length section stored before it, there is no entry at all
+    conn2 = _conn()
+    _add(conn2, "q1", "10-Q", "2023-06-01", stub)
+    _add(conn2, "k2", "10-K", "2023-10-04", " ".join([A, B2, C, D]))
+    assert compare.compare_risk_factors(conn2, "1", "k2", as_of="2023-10-04") is None

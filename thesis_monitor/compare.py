@@ -30,7 +30,8 @@ REWORDED = 0.75       # word similarity at or above this: the same passage, rewo
 UPDATES_ONLY = 0.35   # a 10-Q whose risk factors are under 35% of the previous filing's length
                       # only lists updates to the 10-K, so its "removed" list would be meaningless
 MAX_ITEMS = 12        # cap each list, so one rewritten section can't flood the page
-LOOK_BACK = 3         # earlier filings tried when the latest one has no Risk Factors section
+LOOK_BACK = 6         # earlier 10-K/10-Qs tried when the latest has no usable Risk Factors section
+                      # (six reaches back past three stub 10-Qs to the 10-K a year earlier)
 WINDOW = 30           # new sentences searched for each old one inside a changed block (keeps it fast)
 
 # A sentence ends at . ! or ? followed by space and a capital, digit, quote or bracket.
@@ -44,9 +45,20 @@ def _is_risk_factors(code: str) -> bool:
     return code.endswith("-I1A")
 
 
+# Page furniture the parser keeps from the printed filing: a line that is only a page number,
+# "Table of Contents" (the back-link on every page), or a running footer such as
+# "Apple Inc. | Q2 2024 Form 10-Q | 12". Left in, a passage that only moved to another page
+# would count as reworded.
+_PAGE_LINE = re.compile(r"(?i)\s*(?:page\s+)?\d{1,3}\s*|\s*table of contents\s*|.*\bform 10-[kq]\b.*\|\s*\d{1,3}\s*")
+# The same header when it ended up inside a line: "57 Table of Contents".
+_PAGE_INLINE = re.compile(r"(?i)\b\d{1,3}\s+table of contents\b|\btable of contents\b")
+
+
 def sentences(text: str) -> list[str]:
-    """The section as a list of sentences, whitespace folded. Chunk breaks are ignored."""
-    flat = " ".join(text.split())
+    """The section as a list of sentences, page headers removed, whitespace folded.
+    Chunk breaks are ignored."""
+    lines = [ln for ln in text.splitlines() if not _PAGE_LINE.fullmatch(ln)]
+    flat = " ".join(_PAGE_INLINE.sub(" ", " ".join(lines)).split())
     return [s for s in _SENTENCE_END.split(flat) if s]
 
 
@@ -137,12 +149,17 @@ def compare_risk_factors(conn, cik: str, accession: str, as_of: str) -> dict | N
     now_rf = _risk_factors(conn, accession)
     if now_rf is None:
         return None
+    # The latest earlier 10-K or 10-Q with a usable Risk Factors section. A stub that only says
+    # "no material changes" (under UPDATES_ONLY of this section's length) says nothing to
+    # compare against: a 10-K compared with one would show its whole text as "added". Skip it
+    # and look further back; if nothing full-length is stored, show no entry.
+    n_words = len(now_rf.text.split())
     earlier = [f for f in visible if f.accession != accession and f.form in FORMS]
     prev, prev_rf = None, None
     for f in reversed(earlier[-LOOK_BACK:]):  # newest first
-        prev_rf = _risk_factors(conn, f.accession)
-        if prev_rf is not None:
-            prev = f
+        rf = _risk_factors(conn, f.accession)
+        if rf is not None and len(rf.text.split()) >= UPDATES_ONLY * n_words:
+            prev, prev_rf = f, rf
             break
     if prev is None:
         return None
