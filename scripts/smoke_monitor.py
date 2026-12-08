@@ -35,7 +35,7 @@ SECS = {a: [Section(section_id=f"{a}:{c}", accession=a, form="10-Q",
 ALL = {s.section_id: s for ss in SECS.values() for s in ss}
 
 
-def get_section(conn, sid, as_of):
+def get_section(conn, sid, as_of, as_of_accession=None):
     s = ALL[sid]
     if s.filing_date > as_of:
         raise PermissionError(sid)
@@ -52,7 +52,7 @@ def verify_assessment(conn, a):  # stand-in for verify.py: whitespace-normalized
 
 import thesis_monitor.retrieval as _R  # noqa: E402  real module; fake only the DB readers
 vars(_R).update(
-    filings_for=lambda conn, cik, as_of, start=None: [f for f in FILINGS if f.filing_date <= as_of
+    filings_for=lambda conn, cik, as_of, start=None, as_of_accession=None: [f for f in FILINGS if f.filing_date <= as_of
                                                       and (start is None or f.filing_date >= start)],
     sections_for_filing=lambda conn, acc: SECS[acc], get_section=get_section,
     parse_quality_for=lambda conn, acc: "ok",
