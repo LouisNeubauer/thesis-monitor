@@ -63,7 +63,7 @@ row = {"thesis_id": "t1", "ticker": "COST", "cik": CIK, "thesis_date": "2023-01-
 with closing(db.connect()) as conn:
     db.init_db(conn)
     run_id = db.new_run_id("smoke")
-    a, trace = assess(conn, row, pillar, "INTACT", FILINGS[1], [NOW], run_id)
+    a, trace = assess(conn, row, pillar, "ON_TRACK", FILINGS[1], [NOW], run_id)
     n_calls = conn.execute("SELECT COUNT(*) FROM llm_calls WHERE run_id = ? AND ok = 1", (run_id,)).fetchone()[0]
 
 print(f"model={config.MODEL_STRONG} api_calls={n_calls}")
@@ -73,7 +73,7 @@ for q in a.quotes:
 print("tool trace:", trace)
 
 assert a.pillar_id == "P1" and len(trace) <= config.ASSESS_MAX_TOOL_CALLS
-assert a.verdict in ("INTACT", "WEAKENING", "BROKEN", "NO_NEW_EVIDENCE", "UNCERTAIN")
+assert a.verdict in ("ON_TRACK", "TO_REVIEW", "INVALIDATED", "NO_NEW_EVIDENCE", "UNCERTAIN")
 norm = lambda t: " ".join(t.split())  # noqa: E731
 for q in a.quotes:  # every quote must be copied from a document it could see
     assert q.section_id in ALL and norm(q.text) in norm(ALL[q.section_id].text), q

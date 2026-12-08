@@ -26,7 +26,7 @@ from thesis_monitor.schemas import Assessment, FilingRecord, Pillar, Section  # 
 with closing(db.connect()) as c:
     db.init_db(c)
 
-VALID = {"pillar_id": "P1", "verdict": "INTACT", "confidence": "high", "criteria_met": "confirms_if",
+VALID = {"pillar_id": "P1", "verdict": "ON_TRACK", "confidence": "high", "criteria_met": "confirms_if",
          "rationale": "Renewal rate held.", "quotes": [{"section_id": "s1", "text": "92.7%"}]}
 
 
@@ -62,11 +62,11 @@ def run(script, max_tool_calls=4):
 # 1) tool call -> text only (nudge) -> invalid submit (error back) -> valid submit
 (a, trace), fake, calls = run([
     [tool_use("search_sections", {"query": "renewal rate"}, 1)],
-    [NS(type="text", text="I think it is intact.")],
+    [NS(type="text", text="I think it is on track.")],
     [tool_use("submit_assessment", {**VALID, "verdict": "MAYBE"}, 2)],
     [tool_use("submit_assessment", VALID, 3)],
 ])
-assert isinstance(a, Assessment) and a.verdict == "INTACT"
+assert isinstance(a, Assessment) and a.verdict == "ON_TRACK"
 assert trace == [{"tool": "search_sections", "args": {"query": "renewal rate"}, "n_results": 2}], trace
 assert calls == [{"query": "renewal rate"}]
 sent = fake.sent[-1]
@@ -173,13 +173,13 @@ real_loop, amod.llm.run_tool_loop = amod.llm.run_tool_loop, fake_loop
 filing = FilingRecord(accession="acc1", cik="1", form="10-Q", filing_date="2023-05-25", primary_doc="x")
 with closing(db.connect()) as c:
     row = {"thesis_id": "t1", "ticker": "COST", "cik": "1", "thesis_date": "2023-01-01", "text_path": thesis_md}
-    a, trace = amod.assess(c, row, P, "INTACT", filing, [small], "run2")
+    a, trace = amod.assess(c, row, P, "ON_TRACK", filing, [small], "run2")
 amod.llm.run_tool_loop = real_loop
 assert a.pillar_id == "P1" and trace == [{"tool": "x"}]
 assert "Today's date for this task is 2023-05-25" in seen["system"]
 u = seen["user"]
 assert "Thesis summary: " + "word " * 299 + "word\n" in u and "word " * 301 not in u
-assert "Current status: INTACT" in u and "(none)" in u and "[s1] Ts1" in u and "10-Q filed 2023-05-25, accession acc1" in u
+assert "Current status: ON_TRACK" in u and "(none)" in u and "[s1] Ts1" in u and "10-Q filed 2023-05-25, accession acc1" in u
 assert seen["terminal_tool"] == "submit_assessment" and seen["max_tool_calls"] == 4 and seen["output_model"] is Assessment
 assert [t["name"] for t in seen["tools"]] == ["search_sections", "get_section", "get_prior_assessments"]
 # Same-day later accession is hidden from the tools (spec 5)

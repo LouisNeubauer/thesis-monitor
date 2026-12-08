@@ -59,15 +59,15 @@ fmap = {"F2": SimpleNamespace(accession="acc-2")}
 assert [J.accession_for(x, fmap) for x in ("F2", "f2", "F2 (8-K)", "F9", "")] == ["acc-2"] * 3 + ["", ""]
 
 # 7. Voting rules.
-assert J.tally(["INTACT"] * 3) == ("INTACT", "unanimous")
-assert J.tally(["INTACT", "INTACT", "WEAKENING"]) == ("INTACT", "majority")
-assert J.tally(["INTACT", "INTACT", "BROKEN"]) == (None, "minority_broken")
-assert J.tally(["BROKEN", "BROKEN", "INTACT"]) == ("BROKEN", "majority")
-assert J.tally(["INTACT", "WEAKENING", "BROKEN"]) == (None, "split")
+assert J.tally(["ON_TRACK"] * 3) == ("ON_TRACK", "unanimous")
+assert J.tally(["ON_TRACK", "ON_TRACK", "TO_REVIEW"]) == ("ON_TRACK", "majority")
+assert J.tally(["ON_TRACK", "ON_TRACK", "INVALIDATED"]) == (None, "minority_invalidated")
+assert J.tally(["INVALIDATED", "INVALIDATED", "ON_TRACK"]) == ("INVALIDATED", "majority")
+assert J.tally(["ON_TRACK", "TO_REVIEW", "INVALIDATED"]) == (None, "split")
 
 # 8. Queue: disputed rows plus a fixed audit sample, no jury labels shown, both labelers used.
 fake = [{"thesis_id": f"t{i % 5}", "pillar_id": f"P{i % 4 + 1}", "quarter": f"Q{i % 4 + 1}",
-         "jury_label": "" if i < 6 else "INTACT", "evidence_accession": "", "evidence_note": "",
+         "jury_label": "" if i < 6 else "ON_TRACK", "evidence_accession": "", "evidence_note": "",
          "pack": f"p{i}.md", "queue": ""} for i in range(80)]
 q1 = J.make_queue([dict(r) for r in fake])
 q2 = J.make_queue([dict(r) for r in fake])
@@ -81,17 +81,17 @@ with tempfile.TemporaryDirectory() as d:
     out = Path(d)
     jury = [{"thesis_id": "t1", "pillar_id": "P1", "quarter": q, "jury_label": lab, "status": "",
              "votes": "", "pack": "", "evidence_accession": "", "evidence_note": "", "queue": qu}
-            for q, lab, qu in [("Q1", "INTACT", "audit"), ("Q2", "", "disputed"),
-                               ("Q3", "WEAKENING", ""), ("Q4", "INTACT", "audit")]]
+            for q, lab, qu in [("Q1", "ON_TRACK", "audit"), ("Q2", "", "disputed"),
+                               ("Q3", "TO_REVIEW", ""), ("Q4", "ON_TRACK", "audit")]]
     expected = {("t1", "P1", q) for q in ("Q1", "Q2", "Q3", "Q4")}
     J._write(out / "jury_labels.csv", list(jury[0]), [list(r.values()) for r in jury])
-    human = [["t1", "P1", "Q1", "INTACT", "", "", "2"], ["t1", "P1", "Q2", "BROKEN", "", "", "3"],
-             ["t1", "P1", "Q4", "WEAKENING", "", "", "2"]]
+    human = [["t1", "P1", "Q1", "ON_TRACK", "", "", "2"], ["t1", "P1", "Q2", "INVALIDATED", "", "", "3"],
+             ["t1", "P1", "Q4", "TO_REVIEW", "", "", "2"]]
     J._write(out / "human_queue.csv", J.TEMPLATE_COLS, human)
     n, agree, audit = J.merge(out, out / "labels_final.csv", expected)
     assert (n, agree, audit) == (4, 1, 2), (n, agree, audit)
     final = {r.quarter: r.label for r in load_labels(out / "labels_final.csv")}
-    assert final == {"Q1": "INTACT", "Q2": "BROKEN", "Q3": "WEAKENING", "Q4": "WEAKENING"}
+    assert final == {"Q1": "ON_TRACK", "Q2": "INVALIDATED", "Q3": "TO_REVIEW", "Q4": "TO_REVIEW"}
     with (out / "labels_final.csv").open() as f:
         assert [r["source"] for r in csv.DictReader(f)] == ["human", "human", "jury", "human"]
     for bad_expected, bad_human in [(expected | {("t1", "P2", "Q1")}, human), (expected, human[:2])]:
@@ -108,20 +108,20 @@ with tempfile.TemporaryDirectory() as d:
     out = Path(d)
     jury = [{"thesis_id": "t1", "pillar_id": "P1", "quarter": q, "jury_label": lab, "status": "",
              "votes": votes, "pack": "", "evidence_accession": "", "evidence_note": "", "queue": ""}
-            for q, lab, votes in [("Q1", "INTACT", "INTACT/INTACT/INTACT"),
-                                  ("Q2", "", "WEAKENING/BROKEN/WEAKENING")]]
+            for q, lab, votes in [("Q1", "ON_TRACK", "ON_TRACK/ON_TRACK/ON_TRACK"),
+                                  ("Q2", "", "TO_REVIEW/INVALIDATED/TO_REVIEW")]]
     expected = {("t1", "P1", "Q1"), ("t1", "P1", "Q2")}
     J._write(out / "jury_labels.csv", list(jury[0]), [list(r.values()) for r in jury])
     votes = [["t1", "P1", "Q2", j, lab, acc, "q", "r", J.MODEL, "h"]
-             for j, lab, acc in [("short_seller", "WEAKENING", "acc-w"), ("portfolio_manager", "BROKEN", "acc-b"),
-                                 ("forensic_accountant", "WEAKENING", "acc-w2")]]
+             for j, lab, acc in [("short_seller", "TO_REVIEW", "acc-w"), ("portfolio_manager", "INVALIDATED", "acc-b"),
+                                 ("forensic_accountant", "TO_REVIEW", "acc-w2")]]
     J._write(out / "votes.csv", J.VOTE_COLS, votes)
     n, resolved = J.merge_jury_only(out, out / "labels_final.csv", expected)
     assert (n, resolved) == (2, 1), (n, resolved)
     with (out / "labels_final.csv").open() as f:
         final = {r["quarter"]: (r["label"], r["evidence_accession"], r["source"]) for r in csv.DictReader(f)}
-    assert final == {"Q1": ("INTACT", "", "jury"), "Q2": ("WEAKENING", "acc-w", "jury")}, final
-    jury[1]["votes"] = "INTACT/WEAKENING/BROKEN"
+    assert final == {"Q1": ("ON_TRACK", "", "jury"), "Q2": ("TO_REVIEW", "acc-w", "jury")}, final
+    jury[1]["votes"] = "ON_TRACK/TO_REVIEW/INVALIDATED"
     J._write(out / "jury_labels.csv", list(jury[0]), [list(r.values()) for r in jury])
     try:
         J.merge_jury_only(out, out / "labels_final.csv", expected)

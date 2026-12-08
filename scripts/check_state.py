@@ -60,39 +60,39 @@ with closing(db.connect()) as conn:
     def alert(r):
         return conn.execute("SELECT * FROM alerts WHERE alert_id = ?", (r["alert_id"],)).fetchone()
 
-    assert state.current_status(conn, UID, RUN) == "INTACT"  # initial status
+    assert state.current_status(conn, UID, RUN) == "ON_TRACK"  # initial status
 
-    # INTACT verdict on INTACT status: no change, no alert, no self-check
-    _, r = apply(A("INTACT"))
-    assert (r["old"], r["new"], r["alert_id"], r["why"]) == ("INTACT", "INTACT", None, []), r
+    # ON_TRACK verdict on ON_TRACK status: no change, no alert, no self-check
+    _, r = apply(A("ON_TRACK"))
+    assert (r["old"], r["new"], r["alert_id"], r["why"]) == ("ON_TRACK", "ON_TRACK", None, []), r
 
-    # BROKEN with a verified quote: status change and card; BROKEN triggers a self-check
-    f, r = apply(A("BROKEN"))
+    # INVALIDATED with a verified quote: status change and card; INVALIDATED triggers a self-check
+    f, r = apply(A("INVALIDATED"))
     al = alert(r)
-    assert r["new"] == "BROKEN" and al["kind"] == "status_change" and al["needs_review"] == 0
-    assert al["card_line"] == (f'P2 BROKEN (was INTACT). 10-Q filed {f.filing_date}, Part I Item 2 MD&A, para 3: '
+    assert r["new"] == "INVALIDATED" and al["kind"] == "status_change" and al["needs_review"] == 0
+    assert al["card_line"] == (f'P2 INVALIDATED (was ON_TRACK). 10-Q filed {f.filing_date}, Part I Item 2 MD&A, para 3: '
                                '"We repurchased 341,000 shares.". Confidence: high. Suggested action: Review position.'), al["card_line"]
-    assert r["why"] == ["verdict BROKEN"] and json.loads(al["reason"]) == [], (r["why"], al["reason"])
-    assert state.current_status(conn, UID, RUN) == "BROKEN"
+    assert r["why"] == ["verdict INVALIDATED"] and json.loads(al["reason"]) == [], (r["why"], al["reason"])
+    assert state.current_status(conn, UID, RUN) == "INVALIDATED"
 
     # NO_NEW_EVIDENCE carries status forward; no alert
     _, r = apply(A("NO_NEW_EVIDENCE"), vq=[])
-    assert (r["new"], r["alert_id"]) == ("BROKEN", None), r
+    assert (r["new"], r["alert_id"]) == ("INVALIDATED", None), r
 
-    # Hysteresis: BROKEN -> INTACT at medium confidence becomes WEAKENING
-    _, r = apply(A("INTACT", "medium"))
-    assert r["new"] == "WEAKENING" and "Re-read thesis assumption" in alert(r)["card_line"], r
-    # ...and WEAKENING -> INTACT is a normal move; low confidence triggers a self-check
-    _, r = apply(A("INTACT", "low"))
-    assert r["new"] == "INTACT" and r["why"] == ["status change at low confidence"], r
+    # Hysteresis: INVALIDATED -> ON_TRACK at medium confidence becomes TO_REVIEW
+    _, r = apply(A("ON_TRACK", "medium"))
+    assert r["new"] == "TO_REVIEW" and "Re-read thesis assumption" in alert(r)["card_line"], r
+    # ...and TO_REVIEW -> ON_TRACK is a normal move; low confidence triggers a self-check
+    _, r = apply(A("ON_TRACK", "low"))
+    assert r["new"] == "ON_TRACK" and r["why"] == ["status change at low confidence"], r
 
     # Rule 1: a moving verdict with no verified quote becomes UNCERTAIN, status carries,
     # and no card is written (the failed quote triggers a self-check instead)
-    _, r = apply(A("BROKEN"), vq=BAD)
+    _, r = apply(A("INVALIDATED"), vq=BAD)
     row = conn.execute("SELECT verdict_raw, verdict_final FROM assessments WHERE assessment_id = ?",
                        (r["assessment_id"],)).fetchone()
-    assert (row["verdict_raw"], row["verdict_final"], r["new"]) == ("BROKEN", "UNCERTAIN", "INTACT")
-    assert r["alert_id"] is None and r["why"] == ["verdict BROKEN", "a quote failed verification"], r
+    assert (row["verdict_raw"], row["verdict_final"], r["new"]) == ("INVALIDATED", "UNCERTAIN", "ON_TRACK")
+    assert r["alert_id"] is None and r["why"] == ["verdict INVALIDATED", "a quote failed verification"], r
 
     # UNCERTAIN twice in a row triggers a self-check
     _, r = apply(A("UNCERTAIN"), vq=[])
@@ -111,39 +111,39 @@ with closing(db.connect()) as conn:
     n_quotes = conn.execute("SELECT COUNT(*) FROM evidence_quotes").fetchone()[0]
     assert n_hist == 9 and n_quotes == 5 and not conn.in_transaction, (n_hist, n_quotes)
 
-    # The one exception to hysteresis: BROKEN -> INTACT at high confidence goes straight back
-    apply(A("BROKEN"))
-    _, r = apply(A("INTACT", "high"))
-    assert (r["old"], r["new"]) == ("BROKEN", "INTACT"), r
+    # The one exception to hysteresis: INVALIDATED -> ON_TRACK at high confidence goes straight back
+    apply(A("INVALIDATED"))
+    _, r = apply(A("ON_TRACK", "high"))
+    assert (r["old"], r["new"]) == ("INVALIDATED", "ON_TRACK"), r
 
     # Review fixes: a verified quote from an OLDER filing cannot move the status or name the card
-    _, r = apply(A("BROKEN"), vq=GOOD)  # GOOD's section is from accession "a", not this filing
-    assert r["new"] == "INTACT" and r["why"] == ["verdict BROKEN"] and r["alert_id"] is None, r  # raw BROKEN checks
-    # BROKEN with no quotes at all still triggers a self-check
-    _, r = apply(A("BROKEN"), vq=[])
-    assert "verdict BROKEN" in r["why"] and r["alert_id"] is None, r
+    _, r = apply(A("INVALIDATED"), vq=GOOD)  # GOOD's section is from accession "a", not this filing
+    assert r["new"] == "ON_TRACK" and r["why"] == ["verdict INVALIDATED"] and r["alert_id"] is None, r  # raw INVALIDATED checks
+    # INVALIDATED with no quotes at all still triggers a self-check
+    _, r = apply(A("INVALIDATED"), vq=[])
+    assert "verdict INVALIDATED" in r["why"] and r["alert_id"] is None, r
     # A quote too short to prove anything ("5%") cannot move the status, and it triggers a self-check
     f = filing()
     short = [VerifiedQuote(section_id=f"{f.accession}:MDA", text="5%", match_type="exact",
                            char_offset=0, paragraph_no=1)]
-    why = state.check_reasons(conn, UID, A("WEAKENING"), short, f, RUN, "ok")
-    r = state.apply_assessment(conn, UID, A("WEAKENING"), short, f, RUN, "ok")
+    why = state.check_reasons(conn, UID, A("TO_REVIEW"), short, f, RUN, "ok")
+    r = state.apply_assessment(conn, UID, A("TO_REVIEW"), short, f, RUN, "ok")
     assert r["new"] == r["old"] and r["alert_id"] is None, r
     assert "a quote is too short to count as evidence" in why, why
     # paragraph 0 is kept on the card
     f0 = filing()
     q0 = VerifiedQuote(section_id=f"{f0.accession}:MDA", text="q", match_type="exact", char_offset=0, paragraph_no=0)
-    assert ", para 0:" in state.card_line("P2", "INTACT", "BROKEN", f0, q0, "T", "high")
+    assert ", para 0:" in state.card_line("P2", "ON_TRACK", "INVALIDATED", f0, q0, "T", "high")
     # a failure before writing leaves nothing behind and no open transaction
     sys.modules["thesis_monitor.retrieval"].get_section = lambda *a: 1 / 0
     before = conn.execute("SELECT COUNT(*) FROM assessments").fetchone()[0]
     try:
-        apply(A("WEAKENING"))
+        apply(A("TO_REVIEW"))
         raise AssertionError("should raise")
     except ZeroDivisionError:
         pass
     assert conn.execute("SELECT COUNT(*) FROM assessments").fetchone()[0] == before and not conn.in_transaction
 
-    # Runs are separate: another run starts from INTACT
-    assert state.current_status(conn, UID, "other") == "INTACT"
+    # Runs are separate: another run starts from ON_TRACK
+    assert state.current_status(conn, UID, "other") == "ON_TRACK"
 print("CHECK PASSED")

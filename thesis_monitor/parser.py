@@ -279,7 +279,7 @@ def _keep_longest_span(
 # regexes match only a contents table, every entry is heading-sized except the
 # last, which runs to the end of the document. These thresholds sit well clear
 # of healthy filings: the most concentrated real 10-Q in our corpus puts 76% of
-# its words in one section with 3 short items, while Costco's broken 10-K put
+# its words in one section with 3 short items, while Costco's badly split 10-K put
 # 99% in one section with 21 stubs.
 _DEGENERATE_TOP_SHARE = 0.90
 _HEADING_SIZED_WORDS = 25

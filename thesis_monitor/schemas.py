@@ -2,8 +2,8 @@
 from typing import Literal
 from pydantic import BaseModel, Field
 
-Verdict = Literal["INTACT", "WEAKENING", "BROKEN", "NO_NEW_EVIDENCE", "UNCERTAIN"]
-Status = Literal["INTACT", "WEAKENING", "BROKEN"]
+Verdict = Literal["ON_TRACK", "TO_REVIEW", "INVALIDATED", "NO_NEW_EVIDENCE", "UNCERTAIN"]
+Status = Literal["ON_TRACK", "TO_REVIEW", "INVALIDATED"]
 
 class Pillar(BaseModel):
     pillar_id: str

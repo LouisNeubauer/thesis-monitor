@@ -1,0 +1,87 @@
+{
+  "note": "Sample file showing the format of the demo's feedback log. We typed these four entries into docs/demo/keystone.html ourselves. The filings, statuses and quotes are real (run v1). The rulings, reasons and comments are examples and do not come from a real analyst.",
+  "schema": "keystone-feedback-log/1",
+  "exported_at": "2026-12-08T22:43:12.293Z",
+  "entries": [
+    {
+      "type": "ruling",
+      "at": "2026-12-08T22:43:12.173Z",
+      "role": "analyst",
+      "position": "FTRE",
+      "pillar": "P2",
+      "filings": [
+        {
+          "form": "8-K",
+          "date": "2023-11-13",
+          "accession": "0001965040-23-000039"
+        }
+      ],
+      "previous_status": "ON_TRACK",
+      "keystone_status": "INVALIDATED",
+      "ruling": "disagree",
+      "analyst_status": "TO_REVIEW",
+      "reason": "First report after the spin-off, with one-time standalone costs. One quarter does not show the cost program failing.",
+      "quotes": [
+        "Selling, general and administrative expenses, exclusive of depreciation and amortization | 78.9 | 70.7 | 237.7 | 216.5",
+        "Our transformation continues and we must make selective investments, exit transition services agreements with our former parent and make the necessary changes to meet industry expectations of cost structure.",
+        "Third quarter adjusted EBITDA was $70.5 million, compared to third quarter of 2022 adjusted EBITDA of $105.2 million."
+      ]
+    },
+    {
+      "type": "comment",
+      "at": "2026-12-08T22:43:12.198Z",
+      "role": "pm",
+      "position": "FTRE",
+      "pillar": "P2",
+      "filings": [
+        {
+          "form": "8-K",
+          "date": "2023-11-13",
+          "accession": "0001965040-23-000039"
+        }
+      ],
+      "text": "Agreed. Revisit after the next 10-Q."
+    },
+    {
+      "type": "missed_finding",
+      "at": "2026-12-08T22:43:12.248Z",
+      "role": "analyst",
+      "position": "FTRE",
+      "pillar": "P2",
+      "filings": [
+        {
+          "form": "10-Q",
+          "date": "2024-05-24",
+          "accession": "0001965040-24-000036"
+        }
+      ],
+      "analyst_status": "TO_REVIEW",
+      "quote": "Item 4, Controls and Procedures: \"our chief executive officer and our chief financial officer have concluded that, as of the end of the period covered by this report, our disclosure controls and procedures were not effective\"",
+      "comment": "Controls judged not effective in the first year as a standalone company. Worth a second look at how well the standalone cost program is being run."
+    },
+    {
+      "type": "ruling",
+      "at": "2026-12-08T22:43:12.278Z",
+      "role": "analyst",
+      "position": "ETSY",
+      "pillar": "P1",
+      "filings": [
+        {
+          "form": "8-K",
+          "date": "2024-05-01",
+          "accession": "0001370637-24-000028"
+        }
+      ],
+      "previous_status": "ON_TRACK",
+      "keystone_status": "INVALIDATED",
+      "ruling": "agree",
+      "analyst_status": "INVALIDATED",
+      "reason": "GMS is down year over year and the guidance says it stays down.",
+      "quotes": [
+        "Consolidated GMS was $3.0 billion, down 3.7% year-over-year and down 4.1% on a currency-neutral basis.",
+        "The year-over-year decline in consolidated Q2 24 GMS is expected to be similar to actual Q1 24 performance - with the downside being a mid-single-digit decline and the upside being the top end of a low single-digit decline.",
+        "Consolidated revenue was $646.0 million, up 0.8% versus the first quarter of 2023"
+      ]
+    }
+  ]
+}

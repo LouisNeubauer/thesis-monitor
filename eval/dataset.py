@@ -26,7 +26,7 @@ EVAL_DIR = REPO_ROOT / "data" / "private" / "eval"
 
 # The four labels a human may assign. The agent may also answer UNCERTAIN,
 # which is why the confusion matrix is 4 human classes x 5 agent classes.
-HUMAN_LABELS = ("INTACT", "WEAKENING", "BROKEN", "NO_NEW_EVIDENCE")
+HUMAN_LABELS = ("ON_TRACK", "TO_REVIEW", "INVALIDATED", "NO_NEW_EVIDENCE")
 AGENT_LABELS = HUMAN_LABELS + ("UNCERTAIN",)
 
 QUARTERS = ("Q1", "Q2", "Q3", "Q4")

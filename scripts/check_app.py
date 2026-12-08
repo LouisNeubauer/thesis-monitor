@@ -49,10 +49,10 @@ decompose.decompose = lambda *a: Decomposition(pillars=[pillar(1), pillar(2), pi
 route.route = lambda f, secs, ps, rid: [Route(pillar_id=p.pillar_id, touched=True, section_ids=["acc1:MDA"],
                                               reason="r") for p in ps]
 assess.assess = lambda conn, th, p, cur, f, routed, rid: (
-    Assessment(pillar_id=p.pillar_id, verdict="BROKEN", confidence="high", criteria_met="breaks_if",
+    Assessment(pillar_id=p.pillar_id, verdict="INVALIDATED", confidence="high", criteria_met="breaks_if",
                rationale="Renewal fell to 89.1%.", quotes=[{"section_id": "acc1:MDA", "text": "renewal rate was 89.1%"}]),
     [{"tool": "search_sections", "args": {"query": "renewal"}, "n_results": 1}])
-selfcheck.self_check = lambda p, cur, f, a, vq, reasons, secs, prior, rid: a  # BROKEN is re-checked; confirm it offline
+selfcheck.self_check = lambda p, cur, f, a, vq, reasons, secs, prior, rid: a  # INVALIDATED is re-checked; confirm it offline
 
 APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "streamlit_app.py")
 at = AppTest.from_file(APP, default_timeout=30).run()
@@ -98,11 +98,11 @@ at.button[0].click().run()
 assert not at.exception, at.exception
 assert "2 assessed, 2 status changes" in at.code[0].value, at.code[0].value
 df = at.dataframe[0].value
-assert df.iloc[0]["Worst"] == "BROKEN" and df.iloc[0]["Changes"] == 2 and df.iloc[0]["Last filing"] == "10-Q 2023-08-24", df
+assert df.iloc[0]["Worst"] == "INVALIDATED" and df.iloc[0]["Changes"] == 2 and df.iloc[0]["Last filing"] == "10-Q 2023-08-24", df
 cards = " ".join(m.value for m in at.markdown)
-assert 'P1 BROKEN (was INTACT). 10-Q filed 2023-08-24, Part I Item 2 MD&A, para 2' in cards, cards
+assert 'P1 INVALIDATED (was ON_TRACK). 10-Q filed 2023-08-24, Part I Item 2 MD&A, para 2' in cards, cards
 assert "P3" not in cards  # rejected pillar is not monitored
-assert any("timeline: B" in c.value for c in at.caption)
+assert any("timeline: I" in c.value for c in at.caption)
 # risk factors: one 10-Q and no Risk Factors section, so there is nothing to compare
 assert any(h.value == "What changed in the risk factors" for h in at.subheader)
 assert any("Nothing to compare" in i.value for i in at.info), [i.value for i in at.info]
@@ -110,8 +110,8 @@ assert any("Nothing to compare" in i.value for i in at.info), [i.value for i in 
 # 4. Alerts: feedback is stored
 page("4. Alerts")
 labels = [e.label for e in at.expander]  # no review marker: the agent self-checks instead
-assert len(labels) == 2 and labels[0].endswith("INTACT -> BROKEN") and "*" not in labels[0], labels
-assert any(c.value == "Agent self-check: verdict BROKEN; self-check: confirmed BROKEN" for c in at.caption), \
+assert len(labels) == 2 and labels[0].endswith("ON_TRACK -> INVALIDATED") and "*" not in labels[0], labels
+assert any(c.value == "Agent self-check: verdict INVALIDATED; self-check: confirmed INVALIDATED" for c in at.caption), \
     [c.value for c in at.caption]
 at.button[0].click().run()  # "Agree" on the newest alert
 assert not at.exception, at.exception
@@ -123,13 +123,13 @@ assert json.loads(trace)[0]["tool"] == "search_sections"
 
 # 5. Alerts: a comment with a logged decision is stored with its role
 newest = at.expander[0]
-newest.text_area[0].input("Too early to call broken.")
+newest.text_area[0].input("Too early to call it invalidated.")
 newest.radio[1].set_value("hold")
 newest.button[-1].click().run()  # "Save to the record"
 assert not at.exception, at.exception
 with closing(db.connect()) as c:
     notes = [tuple(r) for r in c.execute("SELECT role, decision, text FROM alert_notes")]
-assert notes == [("analyst", "hold", "Too early to call broken.")], notes
+assert notes == [("analyst", "hold", "Too early to call it invalidated.")], notes
 assert any("decision: hold" in m.value for m in at.markdown)
 
 # 6. Alerts: the source preview shows the filing text with the quote marked

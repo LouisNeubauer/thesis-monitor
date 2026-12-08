@@ -23,12 +23,13 @@ from thesis_monitor import compare, db, decompose, monitor, notable, preview, st
 from thesis_monitor.schemas import Pillar  # noqa: E402
 
 RUN_ID = "app"  # app runs resume and accumulate; eval runs use their own run_id
-RANK = {"BROKEN": 2, "WEAKENING": 1, "INTACT": 0}
-ABBR = {"INTACT": "I", "WEAKENING": "W", "BROKEN": "B"}
+RANK = {"INVALIDATED": 2, "TO_REVIEW": 1, "ON_TRACK": 0}
+ABBR = {"ON_TRACK": "O", "TO_REVIEW": "R", "INVALIDATED": "I"}  # On track, to Review, Invalidated
 
 st.set_page_config(page_title="Thesis Monitor", layout="wide")
 conn = db.connect()
 db.init_db(conn)
+state.require_current_names(conn)
 
 
 def theses():
@@ -234,7 +235,7 @@ def status_card(t):
                               " kind = 'status_change' ORDER BY as_of DESC, rowid DESC LIMIT 1",
                               (RUN_ID, uid)).fetchone()
         last_ev = next((h["as_of"] for h in reversed(hist) if h["verdict_final"] not in (None, "NO_NEW_EVIDENCE")), None)
-        if change and cur != "INTACT":
+        if change and cur != "ON_TRACK":
             st.markdown(f"**{change['card_line']}**")
         elif hist and last_ev is None:
             st.markdown(f"**{p['pillar_id']} {cur}**, no new evidence yet. {p['statement']}")
@@ -242,7 +243,7 @@ def status_card(t):
             st.markdown(f"**{p['pillar_id']} {cur}** {p['statement']}"
                         + (f" (last evidence {last_ev})" if last_ev else ""))
         if hist:
-            st.caption("timeline: " + " ".join(ABBR[h["new_status"]] for h in hist))
+            st.caption("timeline: " + " ".join(ABBR[h["new_status"]] for h in hist) + "  (O on track, R to review, I invalidated)")
             with st.expander("history"):
                 st.dataframe([{"as_of": h["as_of"], "accession": h["accession"], "verdict": h["verdict_final"] or "-",
                                "status": f"{h['old_status']} -> {h['new_status']}"} for h in hist], hide_index=True)

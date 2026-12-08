@@ -57,12 +57,12 @@ with closing(db.connect()) as conn:
         INSERT INTO filings (accession, cik, form, filing_date) VALUES ('a0','1','8-K','2023-03-02'),
           ('a1','1','10-Q','2023-05-25'), ('a9','1','10-Q','2024-05-25');
         INSERT INTO assessments (assessment_id, run_id, pillar_uid, accession, as_of, verdict_final, rationale) VALUES
-          ('x0','run','t1:P1','a0','2023-03-02','INTACT','older'),
-          ('x1','run','t1:P1','a1','2023-05-25','WEAKENING','newer'),
-          ('x9','run','t1:P1','a9','2024-05-25','BROKEN','from the future'),
-          ('xs','run','t1:P1','a1','2023-06-01','BROKEN','same day as as_of'),
-          ('y1','other_run','t1:P1','a1','2023-05-25','BROKEN','other run'),
-          ('z1','run','t2:P1','a1','2023-05-25','BROKEN','other thesis');
+          ('x0','run','t1:P1','a0','2023-03-02','ON_TRACK','older'),
+          ('x1','run','t1:P1','a1','2023-05-25','TO_REVIEW','newer'),
+          ('x9','run','t1:P1','a9','2024-05-25','INVALIDATED','from the future'),
+          ('xs','run','t1:P1','a1','2023-06-01','INVALIDATED','same day as as_of'),
+          ('y1','other_run','t1:P1','a1','2023-05-25','INVALIDATED','other run'),
+          ('z1','run','t2:P1','a1','2023-05-25','INVALIDATED','other thesis');
         INSERT INTO evidence_quotes (quote_id, assessment_id, section_id, text, match_type) VALUES ('q1','x1','a1:MDA','92.7%','normalized');
         INSERT INTO evidence_quotes (quote_id, assessment_id, section_id, text, match_type) VALUES
           ('q2','x1','a1:MDA','made up','none'), ('q3','x1','a1:MDA','renewal','exact');
@@ -93,7 +93,7 @@ with closing(db.connect()) as conn:
     # get_prior_assessments: this run, this thesis, not after as_of, newest first, with quotes
     prior = handlers["get_prior_assessments"](pillar_id=" p1 ", n=10)
     assert [p["rationale"] for p in prior] == ["newer", "older"], prior
-    assert prior[0] == {"as_of": "2023-05-25", "form": "10-Q", "verdict": "WEAKENING", "rationale": "newer",
+    assert prior[0] == {"as_of": "2023-05-25", "form": "10-Q", "verdict": "TO_REVIEW", "rationale": "newer",
                         "quotes": [{"section_id": "a1:MDA", "text": "92.7%"},
                                    {"section_id": "a1:MDA", "text": "renewal"}]}, prior[0]
     assert len(handlers["get_prior_assessments"](pillar_id="P1", n=1)) == 1

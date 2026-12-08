@@ -85,7 +85,7 @@ def report(conn, cik: str, window_end: str) -> str:
         final[r["pillar_uid"]] = r["new_status"]
     # Pillars that some filing actually rated; the others only show the starting status.
     rated = {r[0] for r in conn.execute("SELECT DISTINCT pillar_uid FROM assessments WHERE run_id = ?"
-                                        " AND verdict_final IN ('INTACT','WEAKENING','BROKEN')", (RUN_ID,))}
+                                        " AND verdict_final IN ('ON_TRACK','TO_REVIEW','INVALIDATED')", (RUN_ID,))}
     models = [r[0] for r in conn.execute("SELECT DISTINCT model FROM llm_calls WHERE run_id = ?", (RUN_ID,))]
     n_assess = conn.execute("SELECT COUNT(*) FROM assessments WHERE run_id = ?", (RUN_ID,)).fetchone()[0]
 
@@ -122,7 +122,7 @@ def report(conn, cik: str, window_end: str) -> str:
         "",
         "## Status at the end of the window",
         "",
-        *[f"- {p['pillar_id']}: {final.get(p['pillar_uid'], 'INTACT')}"
+        *[f"- {p['pillar_id']}: {final.get(p['pillar_uid'], 'ON_TRACK')}"
           + ("" if p["pillar_uid"] in rated else " (starting status; no filing in the window bore on it)")
           for p in pillars],
         "",

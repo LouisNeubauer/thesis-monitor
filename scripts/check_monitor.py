@@ -46,7 +46,7 @@ def fake_route(filing, sections, pillars, run_id):
             for p in pillars]
 
 
-VERDICTS = {"acc-a": "INTACT", "acc-b": "BROKEN", "acc-c": "NO_NEW_EVIDENCE"}
+VERDICTS = {"acc-a": "ON_TRACK", "acc-b": "INVALIDATED", "acc-c": "NO_NEW_EVIDENCE"}
 
 
 def fake_assess(conn, thesis, p, current, filing, routed, run_id):
@@ -104,19 +104,19 @@ with closing(db.connect()) as conn:
     tr = conn.execute("SELECT n_tool_calls, tool_trace, model FROM assessments LIMIT 1").fetchone()
     assert tr["n_tool_calls"] == 1 and json.loads(tr["tool_trace"])[0]["tool"] == "search_sections" and tr["model"]
 
-    # Run 2 (resume): acc-b's P1 first, then acc-c sees acc-b's BROKEN as current status
+    # Run 2 (resume): acc-b's P1 first, then acc-c sees acc-b's INVALIDATED as current status
     log.clear()
     FAIL_ON = None
     monitor.run_timeline(conn, "t1", "2023-12-31", "run")
-    # acc-b's BROKEN on a fallback-parsed 10-Q gets exactly one self-check before it is applied
-    assert log == [("route", "acc-b", ["P1"]), ("assess", "acc-b", "P1", "INTACT"),
-                   ("self_check", "acc-b", "P1", ("verdict BROKEN", "10-Q fell back to chunk parsing")),
-                   ("route", "acc-c", ["P1", "P2"]), ("assess", "acc-c", "P1", "BROKEN")], log
+    # acc-b's INVALIDATED on a fallback-parsed 10-Q gets exactly one self-check before it is applied
+    assert log == [("route", "acc-b", ["P1"]), ("assess", "acc-b", "P1", "ON_TRACK"),
+                   ("self_check", "acc-b", "P1", ("verdict INVALIDATED", "10-Q fell back to chunk parsing")),
+                   ("route", "acc-c", ["P1", "P2"]), ("assess", "acc-c", "P1", "INVALIDATED")], log
     st = conn.execute("SELECT new_status FROM status_history WHERE accession='acc-b' AND pillar_uid='t1:P1'").fetchone()
-    assert st["new_status"] == "BROKEN"  # confirmed by the self-check, so the status moves
+    assert st["new_status"] == "INVALIDATED"  # confirmed by the self-check, so the status moves
     al = conn.execute("SELECT kind, needs_review, reason FROM alerts WHERE accession='acc-b'").fetchone()
-    assert json.loads(al["reason"]) == ["verdict BROKEN", "10-Q fell back to chunk parsing",
-                                        "self-check: confirmed BROKEN"], al["reason"]
+    assert json.loads(al["reason"]) == ["verdict INVALIDATED", "10-Q fell back to chunk parsing",
+                                        "self-check: confirmed INVALIDATED"], al["reason"]
     assert (al["kind"], al["needs_review"]) == ("status_change", 0)
     tr = conn.execute("SELECT n_tool_calls, tool_trace FROM assessments WHERE accession='acc-b'").fetchone()
     assert tr["n_tool_calls"] == 1 and json.loads(tr["tool_trace"])[-1]["tool"] == "self_check", tuple(tr)
@@ -186,42 +186,42 @@ with closing(db.connect()) as conn:
     assert n_hist == 3, n_hist  # every approved pillar carried forward
     assert conn.execute("SELECT COUNT(*) FROM failures WHERE run_id='nosec' AND category='no_sections'").fetchone()[0] == 1
 
-    # A self-check that downgrades BROKEN to UNCERTAIN: one check, the status does not move, no card
+    # A self-check that downgrades INVALIDATED to UNCERTAIN: one check, the status does not move, no card
     CHECK_TO = {"verdict": "UNCERTAIN"}
     log.clear()
     monitor.run_timeline(conn, "t1", "2023-12-31", "down")
     assert [e[1] for e in log if e[0] == "self_check"] == ["acc-b"], log
     st = conn.execute("SELECT new_status FROM status_history WHERE run_id='down' AND accession='acc-b'"
                       " AND pillar_uid='t1:P1'").fetchone()
-    assert st["new_status"] == "INTACT", st["new_status"]
+    assert st["new_status"] == "ON_TRACK", st["new_status"]
     assert conn.execute("SELECT COUNT(*) FROM alerts WHERE run_id='down'").fetchone()[0] == 0
 
-    # A self-check that softens BROKEN to WEAKENING moves the status, and the assessor's own
+    # A self-check that softens INVALIDATED to TO_REVIEW moves the status, and the assessor's own
     # verdict is kept. The verdict also quotes an earlier filing, so that section is shown too,
     # and the self-check sees the prior assessments the assessor saw.
-    CHECK_TO, EXTRA_QUOTE = {"verdict": "WEAKENING"}, "acc-early:MDA"
-    VERDICTS["acc-c"] = "BROKEN"
+    CHECK_TO, EXTRA_QUOTE = {"verdict": "TO_REVIEW"}, "acc-early:MDA"
+    VERDICTS["acc-c"] = "INVALIDATED"
     SECS["acc-c"] = [Section(section_id="acc-c:MDA", accession="acc-c", form="10-Q", filing_date="2023-08-01",
                              code="MDA", title="MD&A", text=QUOTE, word_count=6)]
     SEEN.clear()
     monitor.run_timeline(conn, "t1", "2023-12-31", "soft")
     row = conn.execute("SELECT verdict_raw, verdict_final, tool_trace FROM assessments WHERE run_id='soft'"
                        " AND accession='acc-b' AND pillar_uid='t1:P1'").fetchone()
-    assert (row["verdict_raw"], row["verdict_final"]) == ("BROKEN", "WEAKENING"), tuple(row)
+    assert (row["verdict_raw"], row["verdict_final"]) == ("INVALIDATED", "TO_REVIEW"), tuple(row)
     entry = json.loads(row["tool_trace"])[-1]
-    assert entry["first"]["verdict"] == "BROKEN" and entry["outcome"] == "self-check: BROKEN -> WEAKENING", entry
+    assert entry["first"]["verdict"] == "INVALIDATED" and entry["outcome"] == "self-check: INVALIDATED -> TO_REVIEW", entry
     al = conn.execute("SELECT new_status, reason FROM alerts WHERE run_id='soft' AND accession='acc-b'").fetchone()
-    assert al["new_status"] == "WEAKENING" and json.loads(al["reason"])[-1] == "self-check: BROKEN -> WEAKENING"
+    assert al["new_status"] == "TO_REVIEW" and json.loads(al["reason"])[-1] == "self-check: INVALIDATED -> TO_REVIEW"
     shown = {acc: (ids, prior) for acc, ids, prior in SEEN}
     assert shown["acc-b"][0] == ["acc-b:MDA", "acc-early:MDA"], shown
-    assert "- 2023-05-25 10-Q: WEAKENING." in shown["acc-c"][1], shown["acc-c"][1]
+    assert "- 2023-05-25 10-Q: TO_REVIEW." in shown["acc-c"][1], shown["acc-c"][1]
 
     # A revision that is itself weak (a status change at low confidence) is held as UNCERTAIN
-    CHECK_TO, EXTRA_QUOTE = {"verdict": "WEAKENING", "confidence": "low"}, None
+    CHECK_TO, EXTRA_QUOTE = {"verdict": "TO_REVIEW", "confidence": "low"}, None
     monitor.run_timeline(conn, "t1", "2023-12-31", "held")
     row = conn.execute("SELECT verdict_raw, verdict_final, tool_trace FROM assessments WHERE run_id='held'"
                        " AND accession='acc-b' AND pillar_uid='t1:P1'").fetchone()
-    assert (row["verdict_raw"], row["verdict_final"]) == ("BROKEN", "UNCERTAIN"), tuple(row)
+    assert (row["verdict_raw"], row["verdict_final"]) == ("INVALIDATED", "UNCERTAIN"), tuple(row)
     assert json.loads(row["tool_trace"])[-1]["outcome"].endswith("held as UNCERTAIN")
     assert conn.execute("SELECT COUNT(*) FROM alerts WHERE run_id='held'").fetchone()[0] == 0
 

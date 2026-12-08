@@ -23,7 +23,7 @@ from .dataset import QUARTERS
 from .metrics import INITIAL_STATUS, Key, status_series, _group_by_pillar
 
 CATEGORIES = (
-    "unverified_quote", "missed_break", "false_alert", "routing_miss",
+    "unverified_quote", "missed_invalidation", "false_alert", "routing_miss",
     "over_abstention", "hindsight_leakage", "parse_failure", "stale_evidence",
     "schema_error", "wrong_criterion",
 )
@@ -245,20 +245,20 @@ def detect_hindsight_leakage(conn, run_id: str) -> list[dict]:
 
 
 def detect_missed_breaks(agent: dict[Key, str], human: dict[Key, str]) -> list[dict]:
-    """The humans said BROKEN and the agent did not even say WEAKENING.
+    """The humans said INVALIDATED and the agent did not even say TO_REVIEW.
 
     The most expensive failure: the analyst keeps a position whose reason for
     existing has gone.
     """
     return [
         {
-            "category": "missed_break",
+            "category": "missed_invalidation",
             "pillar_uid": f"{key[0]}:{key[1]}",
             "accession": None,
-            "detail": f"{key[2]}: human BROKEN, agent {agent[key]}",
+            "detail": f"{key[2]}: human INVALIDATED, agent {agent[key]}",
         }
         for key in sorted(set(agent) & set(human))
-        if human[key] == "BROKEN" and agent[key] not in ("BROKEN", "WEAKENING")
+        if human[key] == "INVALIDATED" and agent[key] not in ("INVALIDATED", "TO_REVIEW")
     ]
 
 

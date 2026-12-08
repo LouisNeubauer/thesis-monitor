@@ -18,7 +18,7 @@ from .dataset import AGENT_LABELS, HUMAN_LABELS, QUARTERS
 Key = tuple[str, str, str]  # (thesis_id, pillar_id, quarter)
 
 # Where a pillar starts before any evidence arrives (spec section 4.1).
-INITIAL_STATUS = "INTACT"
+INITIAL_STATUS = "ON_TRACK"
 
 # Verdicts that do not set a status; they carry the previous one forward.
 CARRY_FORWARD = ("NO_NEW_EVIDENCE", "UNCERTAIN")
@@ -81,23 +81,23 @@ def confusion_matrix(agent: dict[Key, str], human: dict[Key, str]) -> dict[str, 
     return matrix
 
 
-def recall_on_broken(agent: dict[Key, str], human: dict[Key, str]) -> dict:
-    """How much of what the humans called BROKEN did the agent catch?
+def recall_on_invalidated(agent: dict[Key, str], human: dict[Key, str]) -> dict:
+    """How much of what the humans called INVALIDATED did the agent catch?
 
-    Strict counts only agent BROKEN. Lenient also counts WEAKENING, because an
-    analyst who is told a pillar is weakening will go and read the filing --
+    Strict counts only agent INVALIDATED. Lenient also counts TO_REVIEW, because an
+    analyst who sees a pillar marked to review will go and read the filing --
     which is the point of the product. Missing it entirely is the real failure.
     """
-    broken = [k for k in set(agent) & set(human) if human[k] == "BROKEN"]
-    if not broken:
-        return {"n_broken": 0, "strict": None, "lenient": None}
+    invalidated = [k for k in set(agent) & set(human) if human[k] == "INVALIDATED"]
+    if not invalidated:
+        return {"n_invalidated": 0, "strict": None, "lenient": None}
 
-    strict = sum(1 for k in broken if agent[k] == "BROKEN")
-    lenient = sum(1 for k in broken if agent[k] in ("BROKEN", "WEAKENING"))
+    strict = sum(1 for k in invalidated if agent[k] == "INVALIDATED")
+    lenient = sum(1 for k in invalidated if agent[k] in ("INVALIDATED", "TO_REVIEW"))
     return {
-        "n_broken": len(broken),
-        "strict": strict / len(broken),
-        "lenient": lenient / len(broken),
+        "n_invalidated": len(invalidated),
+        "strict": strict / len(invalidated),
+        "lenient": lenient / len(invalidated),
     }
 
 
@@ -119,8 +119,8 @@ def status_series(labels_by_quarter: dict[str, str]) -> dict[str, str]:
     """Turn per-quarter labels into a running status.
 
     NO_NEW_EVIDENCE and UNCERTAIN carry the previous status forward; everything
-    else sets it. A pillar starts INTACT (spec section 4.1), so a quarter with
-    no evidence reports INTACT rather than a blank.
+    else sets it. A pillar starts ON_TRACK (spec section 4.1), so a quarter with
+    no evidence reports ON_TRACK rather than a blank.
     """
     status = INITIAL_STATUS
     out = {}
@@ -147,7 +147,7 @@ def false_alerts(agent: dict[Key, str], human: dict[Key, str]) -> dict:
     ratings, so a change that the human record does not support is worse than a
     quarter of silence.
 
-    Counted per position-quarter so it can be compared with the baseline.
+    Counted per position-quarter, so runs over different numbers of positions compare.
     """
     agent_by_pillar = _group_by_pillar(agent)
     human_by_pillar = _group_by_pillar(human)

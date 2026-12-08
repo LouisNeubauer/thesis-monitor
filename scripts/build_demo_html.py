@@ -23,6 +23,7 @@ POSITIONS = [  # (thesis_id, run_id)
     ("ftre_2023", "eval-v1"), ("etsy_2024", "eval-v1"), ("penn_2024", "eval-v1"),
     ("nwsa_2023", "eval-v1"), ("demo_cost_2023", "demo-cost"), ("gddy_2023", "eval-v1"),
 ]
+NOTES_RUN = "notable-v1"  # where scripts/backfill_notable.py stores the other notable items
 CARD = re.compile(r'^P\d+ \w+ \(was \w+\)\. (?:\w[\w/-]*) filed \S+?, (.+?): "', re.S)
 NAMES = {"FTRE": "Fortrea", "ETSY": "Etsy", "PENN": "PENN Entertainment", "NWSA": "News Corp", "COST": "Costco", "GDDY": "GoDaddy"}
 WORDS = re.compile(r"(breaks|confirms)_if(?: (?:condition|criterion|test))?", re.I)
@@ -53,9 +54,9 @@ def export() -> list[dict]:
                                " AND changed = 1 ORDER BY as_of, id", (run, p["pillar_uid"])).fetchall()
             verdicts = [r[0] for r in con.execute("SELECT verdict_final FROM assessments WHERE run_id = ? AND pillar_uid = ?", (run, p["pillar_uid"]))]
             pillars.append({"id": p["pillar_id"], "statement": p["statement"], "confirms": p["confirms_if"], "breaks": p["breaks_if"],
-                            "status": hist[-1]["new_status"] if hist else "INTACT",
+                            "status": hist[-1]["new_status"] if hist else "ON_TRACK",
                             "history": [{"date": h["as_of"], "from": h["old_status"], "to": h["new_status"], "form": forms.get(h["accession"], "")} for h in hist],
-                            "rated": sum(v in ("INTACT", "WEAKENING", "BROKEN") for v in verdicts),
+                            "rated": sum(v in ("ON_TRACK", "TO_REVIEW", "INVALIDATED") for v in verdicts),
                             "nne": sum(v == "NO_NEW_EVIDENCE" for v in verdicts), "checks": len(verdicts)})
         alerts = []
         for a in con.execute("SELECT a.* FROM alerts a JOIN pillars p ON p.pillar_uid = a.pillar_uid WHERE a.run_id = ? AND p.thesis_id = ?"
@@ -87,10 +88,11 @@ def export() -> list[dict]:
                      "filings": [[f["filing_date"], f["form"], n_assess.get(f["accession"], 0), alert_acc.get(f["accession"], []), f["accession"]]
                                  for f in filings],
                      "riskDiffs": risk_diffs(con, t["cik"], filings),
-                     # other notable items (item 10): only present for runs made with NOTABLE_ITEMS=1
+                     # other notable items (item 10): from runs made with NOTABLE_ITEMS=1,
+                     # else from scripts/backfill_notable.py, which stores them under NOTES_RUN
                      "notable": [{"date": n["filing_date"], "form": n["form"], "accession": n["accession"],
                                   "items": [{"headline": i["headline"], "quote": i["quote"], "section": i["section"]} for i in n["items"]]}
-                                 for n in notable.notes_for(con, tid, run)]})
+                                 for n in (notable.notes_for(con, tid, run) or notable.notes_for(con, tid, NOTES_RUN))]})
     return book
 
 

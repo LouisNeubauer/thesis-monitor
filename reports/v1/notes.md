@@ -4,11 +4,11 @@ Written for run v1 on 2026-12-05. If the tables above were regenerated after a r
 
 ### What went wrong
 
-1. Keystone over-calls BROKEN. It caught all 15 checks the judges called BROKEN, but it also said BROKEN on 9 checks the judges called WEAKENING (7) or INTACT (2). Four of the nine cite a table row, such as a single expense line or a segment profit line, that shows this period next to the last one but states no growth rate, margin or share of revenue. The other five cite a reported decline, such as revenue down 4%, and treat any decline as meeting the breaks-if test. FTRE and PENN account for eight of the nine.
+1. Keystone over-calls invalidated. It caught all 15 checks the judges called invalidated, but it also said invalidated on 9 checks the judges called to review (7) or on track (2). Four of the nine cite a table row, such as a single expense line or a segment profit line, that shows this period next to the last one but states no growth rate, margin or share of revenue. The other five cite a reported decline, such as revenue down 4%, and treat any decline as meeting the breaks-if test. FTRE and PENN account for eight of the nine.
 
-2. Over-calling causes most of the false alerts. 11 of the 19 involve BROKEN: 6 moves into BROKEN the judges didn't make, and 5 steps back down from one. The other 8 are moves between INTACT and WEAKENING, 4 each way. In 15 of the 19 the judges saw no change that quarter; in the other 4 it changed too, to a different status.
+2. Over-calling causes most of the false alerts. 11 of the 19 involve invalidated: 6 moves into invalidated the judges didn't make, and 5 steps back down from one. The other 8 are moves between on track and to review, 4 each way. In 15 of the 19 the judges saw no change that quarter; in the other 4 it changed too, to a different status.
 
-3. Keystone sometimes reads direction instead of distance. In one case it said INTACT on a raised revenue forecast that still fell short of the growth target the pillar sets. Of the 24 checks the judges called WEAKENING, Keystone called 4 INTACT and 2 UNCERTAIN.
+3. Keystone sometimes reads direction instead of distance. In one case it said on track on a raised revenue forecast that still fell short of the growth target the pillar sets. Of the 24 checks the judges called to review, Keystone called 4 on track and 2 uncertain.
 
 4. Evidence repeats. 25 verified quotes repeat a sentence Keystone had already used for the same pillar in an earlier filing, for example a 10-Q restating the earnings 8-K from a few days before. The 25 repeats sit in 22 assessments, and 3 of those changed a status, so old news can cost a second Opus call and move a status twice.
 
@@ -22,8 +22,8 @@ PENN is the weakest thesis (Keystone matched the judges on 56% of its checks, or
 
 ### Recommendations
 
-1. Make BROKEN harder to reach. Require the cited evidence to state the comparison the breaks-if test asks for (a growth rate, a margin change, a share of revenue), or give the assessor a tool that computes the year-on-year change from a table row before it can answer BROKEN. This targets all 9 over-calls and most of the false alerts.
-2. Judge against the threshold. Tell the assessor that a move in the right direction that still leaves the pillar short of its stated target is WEAKENING.
+1. Make invalidated harder to reach. Require the cited evidence to state the comparison the breaks-if test asks for (a growth rate, a margin change, a share of revenue), or give the assessor a tool that computes the year-on-year change from a table row before it can answer invalidated. This targets all 9 over-calls and most of the false alerts.
+2. Judge against the threshold. Tell the assessor that a move in the right direction that still leaves the pillar short of its stated target is to review.
 3. Skip repeated evidence. Before an Opus call, drop routed sections whose text repeats a section already assessed for that pillar in the same quarter. That saves money and stops a second alert on the same news.
 4. Fix the hindsight detector. Ignore a later date when the same date appears in the filing being assessed, and review what remains by hand.
 5. Get some human labels. Label one thesis (16 checks) by hand to measure how often the judges are right, since every number here depends on it.

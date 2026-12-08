@@ -6,7 +6,7 @@ import re
 from pydantic import BaseModel
 
 from thesis_monitor import config, llm, prompts
-from thesis_monitor.retrieval import count_term, keyword_hits  # one counter for router and baseline
+from thesis_monitor.retrieval import count_term, keyword_hits  # whole-token counting, as everywhere else
 from thesis_monitor.schemas import FilingRecord, Pillar, Route, Section
 
 BACKSTOP_HITS = 3  # spec open decision 6; tune on the dev thesis only
