@@ -98,14 +98,14 @@ def _cut(text: str, n: int = 480) -> str:
 
 
 def risk_diffs(con, cik: str, filings: list[dict]) -> list[dict]:
-    """Risk-factor changes of each 10-K/10-Q against the previous one (compare.py), only where something changed."""
+    """Risk-factor changes of each 10-K/10-Q against the latest earlier one (compare.py), only where something changed."""
     out = []
     for f in filings:
         r = compare.compare_risk_factors(con, cik, f["accession"], as_of=f["filing_date"])
         if not r or not (r["n_added"] or r["n_removed"] or r["n_reworded"]):
             continue
         out.append({"date": r["filing_date"], "form": r["form"], "accession": r["accession"],
-                    "prevDate": r["prev_date"], "prevForm": r["prev_form"],
+                    "prevDate": r["prev_date"], "prevForm": r["prev_form"], "updatesOnly": r["updates_only"],
                     "n": [r["n_added"], r["n_removed"], r["n_reworded"]],
                     "added": [_cut(p) for p in r["added"][:4]], "removed": [_cut(p) for p in r["removed"][:4]],
                     "reworded": [_cut(x["after"]) for x in r["reworded"][:4]]})
