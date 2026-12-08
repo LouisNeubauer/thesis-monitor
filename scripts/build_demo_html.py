@@ -69,7 +69,7 @@ def export() -> list[dict]:
             act = (a["card_line"] or "").split("Suggested action: ")[-1].rstrip(".")
             alerts.append({"key": a["alert_id"][:10], "pillar": a["pillar_uid"].split(":")[1], "from": a["old_status"], "to": a["new_status"],
                            "kind": a["kind"], "review": bool(a["needs_review"]), "date": a["as_of"], "form": forms.get(a["accession"], ""),
-                           "loc": loc, "quotes": [r["text"] for r in q][:3], "conf": asm["confidence"], "action": act,
+                           "loc": loc, "accession": a["accession"], "quotes": [r["text"] for r in q][:3], "conf": asm["confidence"], "action": act,
                            "reading": plain(asm["rationale"] or "")})
         n_assess = {r[0]: r[1] for r in con.execute("SELECT a.accession, COUNT(*) FROM assessments a JOIN pillars p ON p.pillar_uid = a.pillar_uid"
                                                      " WHERE a.run_id = ? AND p.thesis_id = ? GROUP BY a.accession", (run, tid))}
@@ -78,9 +78,10 @@ def export() -> list[dict]:
             alert_acc.setdefault(a[0], []).append(a[1][:10])
         quarters = [{"name": n, "start": s, "end": e,
                      "forms": [f["form"] for f in filings if quarter_of(start, f["filing_date"]) == n]} for n, s, e in quarter_bounds(start)]
-        book.append({"id": tid, "ticker": t["ticker"], "company": NAMES[t["ticker"]], "start": start, "end": end, "source": "Our own demo thesis, written for testing" if run == "demo-cost" else head.split(" - ", 1)[-1],
+        book.append({"id": tid, "ticker": t["ticker"], "cik": t["cik"], "company": NAMES[t["ticker"]], "start": start, "end": end, "source": "Our own demo thesis, written for testing" if run == "demo-cost" else head.split(" - ", 1)[-1],
                      "pillars": pillars, "alerts": alerts, "quarters": quarters,
-                     "filings": [[f["filing_date"], f["form"], n_assess.get(f["accession"], 0), alert_acc.get(f["accession"], [])] for f in filings]})
+                     "filings": [[f["filing_date"], f["form"], n_assess.get(f["accession"], 0), alert_acc.get(f["accession"], []), f["accession"]]
+                                 for f in filings]})
     return book
 
 

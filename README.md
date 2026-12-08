@@ -1,12 +1,12 @@
 # Keystone
 
-Thesis surveillance for fundamental analysts. Keystone reads every SEC filing a company publishes and tells the analyst when one of the reasons for owning the stock stops being true, quoting the sentence that shows it.
+Keystone produces the first assessment of every new SEC filing against an investment thesis. It reads each filing, works out what it means for each pillar of the thesis, and drafts the entry with the exact sentences as proof. The analyst checks it, agrees or disagrees and adds a few words, and the entry is recorded in one consistent format.
 
 By Nicolas Hong, Louis Neubauer, Robin Cen and Jose Plaza Carreras, for MIT 15.071 The AI Edge, Fall 2026. Public data only (SEC EDGAR). The code uses the working name `thesis_monitor`.
 
 ## The problem
 
-An analyst covering 30 or more names can't re-read every filing against the original reasons for owning each stock, so a thesis can break in a 10-Q and go unnoticed for months.
+Assessing what each new filing means for the thesis is manual. For every filing the analyst finds the relevant passages, sets them against earlier filings and past notes, and judges what they mean for each reason the fund owns the stock. A buy-side analyst covers 20 to 40 names, and in earnings season several of them report on the same day. The filings are long and growing: the median 10-K doubled to about 50,000 words between 1996 and 2013 (Dyer, Lang and Stice-Lawrence 2017). The qualitative changes matter most and are the hardest to catch. Changes in the wording of 10-Ks and 10-Qs, above all in the risk factors, predict future earnings, yet markets are slow to absorb them (Cohen, Malloy and Nguyen 2020). What the analyst concludes then ends up across Word notes, emails and spreadsheets.
 
 ## How it works
 
@@ -14,22 +14,31 @@ An analyst covering 30 or more names can't re-read every filing against the orig
 thesis -> decompose (Opus) -> analyst approves pillars
 each new filing, in date order:
   EDGAR -> split into sections -> route (Haiku) -> assess (Opus, <= 4 tool calls)
-        -> verify quotes (code) -> update status, raise alert card (code) -> analyst agrees or disagrees
+        -> verify quotes (code) -> update status, raise card (code) -> analyst reviews
 ```
 
 - Decompose turns the thesis into 3 to 5 pillars, each with what would prove it right and what would prove it wrong. Claims a filing can't check, such as valuation, are set aside. Nothing is monitored until the analyst approves.
-- Route picks the pillars a filing touches. Assess rates each one INTACT, WEAKENING or BROKEN, or reports no new evidence, with 1 to 3 quotes. Its tools can search earlier filings but never one dated after the filing being assessed.
-- A status moves only on a quote found word for word in the filing, and a card goes out only when a status changes or a rating needs a human look. State lives in SQLite; the analyst works in a Streamlit app.
+- Route picks the pillars a filing touches. Assess rates each one intact, weakening or broken, or reports no new evidence, with 1 to 3 quotes. Its tools can search earlier filings and its own earlier ratings, but never anything dated after the filing being assessed.
+- A status moves only on a quote found word for word in the filing. A card goes out when a status changes or a rating needs a human look. Every model call and its cost is logged. State lives in SQLite, and the analyst works in a Streamlit app.
 
-To see what the analyst sees without installing anything, open [`docs/demo/keystone.html`](docs/demo/keystone.html) in a browser (download it first; GitHub shows the source). It is a clickable interface built from our runs.
+To see what the analyst sees without installing anything, open [`docs/demo/keystone.html`](docs/demo/keystone.html) in a browser (download it first, as GitHub shows the source). It replays our runs. In the demo the analyst can:
+
+- agree or disagree with each card, add a comment and log a decision (add, hold, trim, sell), and see an agree rate
+- switch to the PM view to comment and reply, with each comment tagged by role
+- show or hide the entries that need no review (they stay in the record, marked as not reviewed)
+- see one card per pillar per day, naming both sources when an earnings 8-K and a 10-Q or 10-K arrive together, and saying so when they point different ways
+- open every filing on SEC EDGAR
+- add a finding Keystone missed, which is recorded like any other entry
+
+Comments, decisions and added findings are kept in the browser only. In deployment every entry would reach the fund's research management platform through its API.
 
 ## Results
 
-We compared two tools. Keystone reads each filing and decides whether each reason for owning the stock still holds. Keyword alerts, the simple approach many analysts use today, fire whenever a filing mentions a word picked for that reason, whether the news is good, bad or irrelevant.
+We compared Keystone with a keyword rule, which serves only as a naive floor. The rule fires whenever a filing mentions a word picked for a pillar, whether the news is good, bad or irrelevant.
 
 To test them, we replayed a year of filings (318 in all) for 5 real investment theses. Every 3 months, for each reason behind each thesis, we asked whether it was still true, weakening or broken: 80 questions in total. Three AI judges (Claude Sonnet) read the same filings and voted, and their vote is the answer key. Each tool is scored on how often it gave the same answer as the judges.
 
-| | Keystone | Keyword alerts |
+| | Keystone | Keyword rule |
 |---|---|---|
 | Same answer as the judges (80 questions) | 72% (58) | 29% (23) |
 | Reasons the judges saw break that the tool flagged as broken | 15 of 15 | 8 of 15 |
@@ -41,13 +50,15 @@ The judges are AI, not human analysts, and no person checked their votes. So thi
 
 ## Impact and deployment
 
-A plain filing feed sent 317 alerts in a year on these positions (73 without one company's daily buyback notices); Keystone sent 59. It costs $4.27 per position per year on Opus, about $130 for a 30-name book. Rollout would start in shadow mode, with a few analysts for one quarter next to the existing thesis review, after the BROKEN over-calls are fixed. Production needs a daily EDGAR poll, a shared database and data-retention terms that fit the fund's compliance rules.
+The analyst starts from a drafted judgment with its evidence, not a blank page, and the write-up and logging are done. Time saved has not been measured, so we treat it as an expected benefit. On Opus Keystone cost $4.27 per position per year, about $130 for a 30-name book, and averaged about 11 seconds of model time per filing. Rollout would start in shadow mode, with a few analysts for one quarter next to the existing thesis review, after the BROKEN over-calls are fixed. Production needs a daily EDGAR poll, a shared database and data-retention terms that fit the fund's compliance rules.
 
 ## Limitations
 
 - Small test set, labelled by an AI jury with no human check.
 - The models may know how these stocks did later; point-in-time retrieval and the quote check reduce this but can't rule it out.
 - Filings only: no transcripts, news or prices. No yearly thesis renewal yet.
+- Companies may draft filings so that AI tools miss or play down bad news (Bloomberg Law 2026). Analysts still read the filings after going through Keystone and review every flag, and Keystone learns from their feedback and from the findings they add.
+- Keystone does not catch everything, and an analyst who trusts it too much could miss what its router never sent to be assessed.
 - Not investment advice. The analyst makes every decision.
 
 ## Run it
