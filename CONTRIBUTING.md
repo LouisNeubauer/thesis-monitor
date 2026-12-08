@@ -1,6 +1,6 @@
 # Contributing to Keystone
 
-Keystone is a finished course project (MIT 15.071, Fall 2026), and the code is kept in a state where anyone can pick it up. This file says how the code is organised, how to check a change, and how to get it merged. The README says what Keystone does; `docs/details.md` has the full write-up.
+Keystone is complete as a course prototype (MIT 15.071, Fall 2026). Everything in the README is built and tested offline, and every pull request runs those tests on GitHub. The notable items have not been run on real filings yet. This file says how the code is organised, how to check a change, and how to get it merged. The README says what Keystone does; `docs/details.md` has the full write-up.
 
 ## Setup
 

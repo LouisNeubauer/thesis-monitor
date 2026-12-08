@@ -20,8 +20,6 @@ each new filing, in date order:
 - Decompose turns the thesis into 3 to 5 pillars, each with what would prove it right and what would prove it wrong. Claims a filing can't check, such as valuation, are set aside. Nothing is monitored until the analyst approves.
 - Route picks the pillars a filing touches. Assess rates each one intact, weakening or broken, or reports no new evidence, with 1 to 3 quotes. Its tools can search earlier filings and its own earlier ratings, but never anything dated after the filing being assessed.
 - A status moves only on a quote found word for word in the filing. A card goes out when a status changes or a rating needs a human look. Every model call and its cost is logged. State lives in SQLite, and the analyst works in a Streamlit app.
-- Keystone learns from the analyst. Agree, disagree, comments and logged decisions are stored, and the analyst's past rulings on a pillar go into the next assessment of that pillar. This is retrieval of past decisions, not fine-tuning.
-- Beyond the pillars, each 10-K and 10-Q is compared with the latest earlier one, and the risk-factor passages that were added, removed or reworded are listed. This is plain text comparison, with no model call. An optional step (`NOTABLE_ITEMS=1`) also lists other notable items in a filing that touch no pillar, such as a new CEO or a lawsuit, each with a verified quote. It is off by default and has not been run on real filings yet.
 
 To see what the analyst sees without installing anything, open [`docs/demo/keystone.html`](docs/demo/keystone.html) in a browser (download it first, as GitHub shows the source). It replays our runs. In the demo the analyst can:
 
@@ -62,7 +60,6 @@ The analyst starts from a drafted judgment with its evidence, not a blank page, 
 - Small test set, labelled by an AI jury with no human check.
 - The models may know how these stocks did later; point-in-time retrieval and the quote check reduce this but can't rule it out.
 - Filings only: no transcripts, news or prices. No yearly thesis renewal yet (the demo shows a design for it, marked as not built).
-- The risk-factor comparison shows what changed, not whether it matters. About a quarter of its reworded pairs are tiny edits.
 - Companies may draft filings so that AI tools miss or play down bad news (Bloomberg Law 2026). Analysts still read the filings after going through Keystone and review every flag, and Keystone learns from their feedback and from the findings they add.
 - Keystone does not catch everything, and an analyst who trusts it too much could miss what its router never sent to be assessed.
 - Not investment advice. The analyst makes every decision.
@@ -80,10 +77,8 @@ streamlit run app/streamlit_app.py      # add a thesis, approve pillars, read al
 pytest                                  # offline tests, no API key needed
 ```
 
-The evaluation needs our private copies of the theses, so it can't be rerun from a fresh clone. `docs/details.md` has the full write-up, from design choices to every command.
+The evaluation needs our private copies of the theses, so it can't be rerun from a fresh clone.
 
-## Status and contributing
+## More
 
-The project is complete as a course prototype. Everything above is built and tested, and every pull request runs the offline tests on GitHub. The open items are in [`docs/open-questions.md`](docs/open-questions.md): the over-calling of "broken" comes first, then a real run of the notable items and a yearly renewal step.
-
-To work on the code, read [`CONTRIBUTING.md`](CONTRIBUTING.md). It has a map of the code, the team's rules, the checks to run and what needs our private data. Released under the MIT License (`LICENSE`).
+The full write-up, including how Keystone learns from the analyst, the risk-factor comparison and the open work, is in [`docs/details.md`](docs/details.md). To work on the code, see [`CONTRIBUTING.md`](CONTRIBUTING.md). Released under the MIT License (`LICENSE`).

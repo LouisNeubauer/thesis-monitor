@@ -60,6 +60,8 @@ Streamlit app and eval harness read SQLite.
 - BROKEN never flips straight back to INTACT unless the assessor is highly confident; otherwise it steps down to WEAKENING.
 - Ratings go to a review queue when the verdict is BROKEN, a status changes on low confidence, a pillar is UNCERTAIN twice in a row, a quote fails verification, or a 10-K/10-Q had to be parsed in chunks.
 - Each `run_timeline` call stops once it has spent $2 on the API (`--budget` raises it). The cap is checked between filings, so one filing can take a run slightly over. All state lives in one SQLite file, and every row carries a `run_id`, so interrupted runs resume where they stopped.
+- Keystone learns from the analyst. Agree, disagree, comments and logged decisions are stored, and the analyst's past rulings on a pillar go into the next assessment of that pillar. This is retrieval of past decisions, not fine-tuning.
+- Beyond the pillars, each 10-K and 10-Q is compared with the latest earlier one, and the risk-factor passages that were added, removed or reworded are listed. This is plain text comparison, with no model call. An optional step (`NOTABLE_ITEMS=1`) also lists other notable items in a filing that touch no pillar, such as a new CEO or a lawsuit, each with a verified quote. It is off by default and has not been run on real filings yet.
 
 ### Why it is built this way
 
