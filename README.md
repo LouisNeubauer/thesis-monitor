@@ -51,7 +51,7 @@ python -m thesis_monitor.monitor --thesis <thesis_id> --until 2024-03-15     # s
 ```
 
 - The app has four pages: add a position, approve pillars, positions (status cards, timeline, risk-factor changes) and alerts (quotes with a source preview, agree/disagree, comments and decisions). The app and the CLI share run id `app`, so either one resumes the other.
-- `docs/demo/keystone.html` is a clickable interface built from our runs; open it in a browser, no install.
+- `docs/demo/keystone.html` is a clickable interface built from our runs; open it in a browser, no install. It has two tabs (Inbox and Positions), a 7-step tutorial and the feedback log described below.
 - The `smoke_*` scripts make a few real Haiku calls each (under a cent).
 - The statuses are ON_TRACK, TO_REVIEW and INVALIDATED in the code and "on track", "to review" and "invalidated" on screen. If your database or private label files were made before the statuses were renamed, run `python -m scripts.migrate_terms` once. It makes a backup first.
 - The evaluation needs the private theses in `data/private/` (not in the repo): `python -m eval.run_eval --split test --run-name v1 --budget 30`.
@@ -109,6 +109,45 @@ Three real cases from run v1. The input is a pillar and a filing. The output is 
 3. Miss, GoDaddy. The pillar says revenue growth re-accelerates toward the company's 10% target, and that it is proved wrong if growth stays well below 10%. In the earnings release filed on 1 August 2024, Keystone moved the pillar from to review back to on track and quoted "GoDaddy raised its revenue expectations to a range of $4.525 billion to $4.565 billion, representing year-over-year growth of 7% at the midpoint." The judges said to review, because 7% is higher than before but still short of 10%. Keystone judged the direction of the change and ignored the distance to the target.
 
 A worked example from public files only is in [`reports/demo/demo.md`](reports/demo/demo.md): our own Costco thesis, from the proposed pillars to the alert cards.
+
+## Analyst feedback loop
+
+Keystone drafts and the analyst decides. Every decision the analyst records is kept, because it is the data Keystone needs to get better at one firm's coverage.
+
+In the demo page the analyst can record three things:
+
+- A ruling on each card: agree or disagree, with a one-line reason. A disagreement also says what the status should be.
+- Comments, from the analyst or the portfolio manager (PM).
+- A missed finding, which is something in a filing that Keystone did not flag, such as a footnote that invalidates a pillar. The analyst picks the position and the pillar, pastes the quote and where it is, chooses a status and adds a comment.
+
+The demo saves all of this in the browser, and the "Feedback log" button downloads it as one JSON file. Each entry is one event. A ruling looks like this (shortened here to one of its three quotes):
+
+```json
+{
+  "type": "ruling",
+  "at": "2026-12-08T22:43:12.173Z",
+  "role": "analyst",
+  "position": "FTRE",
+  "pillar": "P2",
+  "filings": [{"form": "8-K", "date": "2023-11-13", "accession": "0001965040-23-000039"}],
+  "previous_status": "ON_TRACK",
+  "keystone_status": "INVALIDATED",
+  "ruling": "disagree",
+  "analyst_status": "TO_REVIEW",
+  "reason": "First report after the spin-off, with one-time standalone costs. One quarter does not show the cost program failing.",
+  "quotes": ["Selling, general and administrative expenses, exclusive of depreciation and amortization | 78.9 | 70.7 | 237.7 | 216.5"]
+}
+```
+
+The other two entry types are `comment` (who wrote it and the text) and `missed_finding` (the status the analyst chose, the quote and the comment). A full sample is in [`docs/examples/feedback_log.example.json`](docs/examples/feedback_log.example.json). We typed its entries into the demo ourselves to show the format: the filings and quotes are real, and the opinions do not come from a real analyst. The Streamlit app stores agree, disagree and comments in its database (`alerts.analyst_feedback` and the `alert_notes` table). Missed findings and the JSON download exist only in the demo.
+
+How the log would improve Keystone, in three steps. Only the first is built.
+
+1. Built: recall. Before Keystone assesses a pillar, the app adds the analyst's three most recent rulings on that pillar, with their comments, to the prompt. Keystone is told to use them to calibrate how this analyst reads the pillar, and it still needs a quote from the filing for every rating. No model is retrained.
+2. Not built: measurement. Each ruling is a human label on one check, which the evaluation lacks today. The agree rate (the share of cards the analyst agreed with) would replace agreement with the AI judges.
+3. Not built: training. A disagreement, with the corrected status and the reason, shows where Keystone draws the line between to review and invalidated differently from the analyst. A missed finding shows a passage Keystone should have picked up. With enough of them, a firm could rewrite the prompts, add worked examples to them, or fine-tune a model on its own log.
+
+This is where a moat could come from, and it is a hypothesis we have not tested. A generalist model reads a filing the same way for every fund. The log records how one firm reads it: which pillars it holds, where it draws the line, and what it treats as noise. A Keystone tuned on that log would fit that firm's coverage and reasoning, and the log grows every time an analyst rules on a card. An illustration, which did not occur in run v1: Keystone flags a CEO departure as invalidating a pillar that depends on the CEO, and the analyst disagrees because the successor is stronger. That reason, recorded once, is what the next assessment of the pillar would see.
 
 ## Limitations
 

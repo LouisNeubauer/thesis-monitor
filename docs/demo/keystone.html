@@ -212,6 +212,7 @@ textarea.inp{resize:vertical}
 <div class="brand"><span class="logo"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2.2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V11a8 8 0 0 1 16 0v9"></path><path d="M9.5 4.6 12 9l2.5-4.4"></path><path d="M2 20h20"></path></svg></span>Keystone</div>
 <div class="hact">
 <label data-tour="search" class="search"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><input placeholder="Search by company, ticker or pillar" aria-label="Search the inbox" value="{{q}}" onChange="{{setQ}}"></label>
+<button data-tour="log" type="button" class="ibtn" onClick="{{downloadLog}}" title="Download every ruling, comment and missed finding as one JSON file">Feedback log ↓</button>
 <button data-tour="tutorial" type="button" class="ibtn" onClick="{{tourStart}}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M10 8.5l5 3.5-5 3.5z"></path></svg>Tutorial</button>
 </div>
 </div>
@@ -293,9 +294,10 @@ textarea.inp{resize:vertical}
 <sc-if value="{{sa.isAdded}}" hint-placeholder-val="{{false}}">
 <div class="part">
 <div class="label">What the analyst found</div>
-<p style="margin: 0; font-size: 15px">{{sa.text}}</p>
+<sc-if value="{{sa.hasQuote}}" hint-placeholder-val="{{true}}"><blockquote class="quote">{{sa.quote}}</blockquote></sc-if>
+<sc-if value="{{sa.hasText}}" hint-placeholder-val="{{true}}"><p style="margin: 0; font-size: 15px">{{sa.text}}</p></sc-if>
 <div class="row"><a href="{{sa.link}}" target="_blank" rel="noopener" style="font-weight: 500">Open on SEC EDGAR ↗</a></div>
-<div class="muted">Recorded like any other entry and kept as feedback for Keystone.</div>
+<div class="muted">Added by the analyst and saved in the feedback log.</div>
 </div>
 </sc-if>
 
@@ -309,15 +311,15 @@ textarea.inp{resize:vertical}
 </div>
 <sc-if value="{{sa.corrAsk}}" hint-placeholder-val="{{false}}">
 <div class="corr" data-tour="correction">
-<span class="label">What should the status be?</span>
-<div class="chips" role="group" aria-label="Corrected status"><sc-for list="{{sa.corrOpts}}" as="c" hint-placeholder-count="3"><button type="button" onClick="{{c.go}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button></sc-for></div>
-<label class="label" style="display: flex; flex-direction: column; gap: 6px">Why, in one line<input class="inp" type="text" placeholder="For example, the decline is one-off and guidance is unchanged" value="{{sa.corrWhy}}" onChange="{{sa.setCorrWhy}}" style="font-weight: 400"></label>
-<div class="row"><button type="button" class="btn primary" onClick="{{sa.saveCorr}}" style="{{sa.corrSaveStyle}}">Save correction</button></div>
+<sc-if value="{{sa.corrStatusAsk}}" hint-placeholder-val="{{false}}"><span class="label">What should the status be?</span>
+<div class="chips" role="group" aria-label="Corrected status"><sc-for list="{{sa.corrOpts}}" as="c" hint-placeholder-count="3"><button type="button" onClick="{{c.go}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button></sc-for></div></sc-if>
+<label class="label" style="display: flex; flex-direction: column; gap: 6px">{{sa.whyLabel}}<input class="inp" type="text" placeholder="{{sa.whyPlaceholder}}" value="{{sa.corrWhy}}" onChange="{{sa.setCorrWhy}}" style="font-weight: 400"></label>
+<div class="row"><button type="button" class="btn primary" onClick="{{sa.saveCorr}}" style="{{sa.corrSaveStyle}}">Save reason</button></div>
 </div>
 </sc-if>
 <sc-if value="{{sa.corrSaved}}" hint-placeholder-val="{{false}}">
 <div class="corr" style="flex-direction: row; align-items: center; justify-content: space-between; gap: 12px">
-<span style="font-size: 14px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap"><span class="label">Your correction</span><span style="{{sa.corrBadge}}">{{sa.corrLabel}}</span><span>{{sa.corrReason}}</span></span>
+<span style="font-size: 14px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap"><span class="label">{{sa.savedLabel}}</span><span style="{{sa.corrBadge}}">{{sa.corrLabel}}</span><span>{{sa.corrReason}}</span></span>
 <button type="button" class="btn" onClick="{{sa.editCorr}}" style="min-height: 32px; padding: 0 12px; font-size: 13px; flex: 0 0 auto">Edit</button>
 </div>
 </sc-if>
@@ -335,7 +337,7 @@ textarea.inp{resize:vertical}
 </div>
 </div>
 </div>
-<sc-if value="{{sa.hasPillar}}" hint-placeholder-val="{{true}}"><button data-tour="topillar" type="button" class="btn" onClick="{{sa.toPillar}}" style="align-self: flex-start; color: var(--accent)">Open {{sa.company}}, pillar {{sa.pillar}} →</button></sc-if>
+<div class="row"><sc-if value="{{sa.hasPillar}}" hint-placeholder-val="{{true}}"><button data-tour="topillar" type="button" class="btn" onClick="{{sa.toPillar}}" style="color: var(--accent)">Open {{sa.company}}, pillar {{sa.pillar}} →</button></sc-if><sc-if value="{{sa.canMiss}}" hint-placeholder-val="{{true}}"><button type="button" class="btn" onClick="{{sa.addMissed}}">Flag missed finding</button></sc-if></div>
 </article>
 </sc-if>
 </div>
@@ -373,7 +375,7 @@ textarea.inp{resize:vertical}
 </div></sc-if>
 </div>
 <div class="row" data-tour="pos-actions" style="gap: 8px">
-<button data-tour="missed" type="button" class="btn" onClick="{{openAddPos}}">+ Add a finding Keystone missed</button>
+<button data-tour="missed" type="button" class="btn" onClick="{{openAddPos}}">+ Flag missed finding</button>
 <button data-tour="newpos" type="button" class="btn primary" onClick="{{openNew}}">+ New position</button>
 </div>
 </div>
@@ -528,12 +530,13 @@ textarea.inp{resize:vertical}
 <sc-if value="{{adding}}" hint-placeholder-val="{{false}}">
 <div class="scrim">
 <div class="dlg" role="dialog" aria-modal="true" aria-labelledby="ad-h">
-<div><h2 id="ad-h" class="h2" style="font-size: 26px">Add a Finding Keystone Missed</h2><p class="sub" style="margin-top: 6px">You read a filing and found something Keystone did not flag. Record it here. It is kept like any other entry, marked as added by the analyst, and counts as feedback Keystone learns from.</p></div>
+<div><h2 id="ad-h" class="h2" style="font-size: 26px">Flag a Missed Finding</h2><p class="sub" style="margin-top: 6px">You read a filing and found something Keystone did not flag, for example a footnote that invalidates a pillar. Record it here. It appears in the inbox marked as added by the analyst and is saved in the feedback log.</p></div>
 <div class="field">Position<div class="chips"><sc-for list="{{F.positions}}" as="c" hint-placeholder-count="6"><button type="button" onClick="{{c.go}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button></sc-for></div></div>
 <div class="field">Filing<div class="pickl"><sc-for list="{{F.filings}}" as="f" hint-placeholder-count="5"><button type="button" onClick="{{f.go}}" aria-pressed="{{f.on}}">{{f.label}}</button></sc-for></div></div>
 <div class="field">Pillar<div class="chips"><sc-for list="{{F.pillars}}" as="c" hint-placeholder-count="4"><button type="button" onClick="{{c.go}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button></sc-for></div></div>
-<div class="field">What it means for the pillar<div class="chips"><sc-for list="{{F.statuses}}" as="c" hint-placeholder-count="4"><button type="button" onClick="{{c.go}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button></sc-for></div></div>
-<label class="field">What you found<textarea class="inp" rows="4" placeholder="For example: new risk factor on supplier concentration in Item 1A" value="{{F.text}}" onChange="{{F.setText}}"></textarea></label>
+<label class="field">The quote and where it is<textarea class="inp" rows="3" placeholder="Paste the sentence and say where it is, for example: Note 7, page 84" value="{{F.quote}}" onChange="{{F.setQuote}}"></textarea></label>
+<div class="field">Status this implies for the pillar<div class="chips"><sc-for list="{{F.statuses}}" as="c" hint-placeholder-count="4"><button type="button" onClick="{{c.go}}" aria-pressed="{{c.on}}" style="{{c.style}}">{{c.label}}</button></sc-for></div></div>
+<label class="field">Comment<textarea class="inp" rows="3" placeholder="Why it matters for the pillar" value="{{F.text}}" onChange="{{F.setText}}"></textarea></label>
 <div class="row"><button type="button" class="btn primary" onClick="{{F.save}}" style="{{F.saveStyle}}">Save finding</button><button type="button" class="btn" onClick="{{F.cancel}}">Cancel</button><span class="muted">{{F.hint}}</span></div>
 </div>
 </div>
@@ -678,9 +681,10 @@ function render() {
   }
 }
 
-// What the analyst and PM record (feedback, comments, decisions, added findings) is kept in this browser.
+// What the analyst and PM record (rulings and their reasons, comments, missed findings) is kept in this
+// browser, and the "Feedback log" button downloads it as one JSON file.
 const STORE = 'keystone-record-v1';
-const KEPT = ['feedback', 'corr', 'done', 'thread', 'added', 'role'];
+const KEPT = ['feedback', 'fbAt', 'corr', 'done', 'thread', 'added', 'role'];
 
 class Component extends DCLogic {
   constructor(props) {
@@ -701,7 +705,7 @@ class Component extends DCLogic {
     let saved = {};
     try { saved = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) {}
     this.state = { view: 'inbox', filter: 'ALL', alert: null, pos: 'COST', picked: {}, tour: -1, q: '', showAll: false,
-      draft: {}, pick: {}, adding: null, pv: null, rfOpen: null, chat: { open: false, msgs: [], draft: '' }, feedback: {}, corr: {}, corrDraft: {}, done: {}, thread: {}, added: [], role: 'Analyst',
+      draft: {}, pick: {}, adding: null, pv: null, rfOpen: null, chat: { open: false, msgs: [], draft: '' }, feedback: {}, fbAt: {}, corr: {}, corrDraft: {}, done: {}, thread: {}, added: [], role: 'Analyst',
       add: { step: 'write', ticker: 'COST', date: '2023-03-15', text: this.thesis, edits: {}, decide: {} } };
     KEPT.forEach((k) => { if (saved[k] !== undefined) this.state[k] = saved[k]; });
   }
@@ -804,13 +808,13 @@ class Component extends DCLogic {
       { view: 'inbox', set: IN, target: 'evidence', section: 'One update', title: 'The quote and the assessment',
         text: 'Keystone quotes the exact sentences from the filing and says where they are. Code checked each quote word for word, and you can preview the source or open it on SEC EDGAR. Under the quote, Keystone explains what it means for the pillar.' },
       { view: 'inbox', set: IN, target: 'review-box', section: 'Your call', title: 'Agree or disagree, and say why',
-        text: 'You make the call. Agree or disagree with the assessment and add a comment for the record. If you disagree, say what the status should be. Keystone keeps every ruling and uses it the next time it assesses this pillar.' },
+        text: 'You make the call. Agree or disagree with the assessment and say why. If you disagree, set the status it should have. Every ruling and comment goes into the feedback log, which the button at the top downloads.' },
       { view: 'position', set: POS, target: 'pillars', section: 'Positions', title: 'Pillar statuses',
         text: 'The Positions tab shows every pillar of a position with its current status. Click a pillar to see what would prove it right or wrong and how its status moved over the year.' },
       { view: 'position', set: POS, target: 'calendar', section: 'Positions', title: 'Filing timeline',
         text: 'Each box is a filing the company sent to the SEC. The blue ones raised an update. Click one to open it.' },
       { view: 'position', set: POS, target: 'pos-actions', section: 'Positions', title: 'Add a position',
-        text: 'New position starts from your thesis. Keystone proposes 3 to 5 pillars, and nothing is monitored until you approve them. Restart this tour any time from the Tutorial button.' },
+        text: 'New position starts from your thesis. Keystone proposes 3 to 5 pillars, and nothing is monitored until you approve them. Flag missed finding records something in a filing that Keystone did not catch. Restart this tour any time from the Tutorial button.' },
     ];
     const tourGo = (i) => () => {
       if (i < 0 || i >= TOUR.length) { this.setState({ tour: -1, view: 'inbox' }); return; }
@@ -844,16 +848,18 @@ class Component extends DCLogic {
       const selected = a.key === selKey, done = !!S.done[a.key], f = S.feedback[a.key];
       const pl = a.pillar ? pillarOf(a.ticker, a.pillar) : null;
       const isCard = a.type === 'card', isRoutine = a.type === 'routine', isAdded = a.type === 'added';
-      // Agree or Disagree. Leaving Disagree drops the correction that went with it.
+      // Agree or Disagree, with the time it was given. Changing the answer drops the reason that went with it.
       const set = (val) => () => {
-        const nf = f === val ? undefined : val, corr = { ...this.state.corr };
-        if (nf !== 'disagree') delete corr[a.key];
-        this.keep({ feedback: { ...this.state.feedback, [a.key]: nf }, corr });
+        const nf = f === val ? undefined : val, corr = { ...this.state.corr }, fbAt = { ...this.state.fbAt };
+        delete corr[a.key];
+        if (nf) fbAt[a.key] = new Date().toISOString(); else delete fbAt[a.key];
+        this.keep({ feedback: { ...this.state.feedback, [a.key]: nf }, corr, fbAt });
       };
-      // A disagreement asks for the status it should be and a one-line reason.
+      // Either answer can carry a one-line reason. A disagreement must also say what the status should be.
       const cr = S.corr[a.key], cd = S.corrDraft[a.key] || { status: '', why: '' };
       const setCd = (patch) => this.setState({ corrDraft: { ...this.state.corrDraft, [a.key]: { ...cd, ...patch } } });
-      const canCorr = !!(cd.status && cd.why.trim());
+      const disagrees = f === 'disagree';
+      const canCorr = !!(cd.why.trim() && (!disagrees || cd.status));
       const chain = isCard
         ? (a.chain.length === 1 ? [{ label: 'Reversed', style: plainBadge, arrow: '' }, { label: L[a.to], style: badge(a.to), arrow: '' }]
           : a.chain.map((s, i) => ({ label: L[s], style: badge(s), arrow: i < a.chain.length - 1 ? '→' : '' })))
@@ -885,21 +891,24 @@ class Component extends DCLogic {
         hasConflict: !!a.conflict,
         conflictText: a.conflict ? 'The filings point in different directions. ' + a.parts.map((x, i) => (i ? 'Then the ' : 'The ') + x.form + ' moved it from ' + L[x.from] + ' to ' + L[x.to]).join('. ') + '.' : '',
         parts, conf: a.conf, action: a.action, ...confOf(a.conf),
-        link: edgar(a.ticker, a.forms[0], a.date, a.acc), text: a.text || '',
+        link: edgar(a.ticker, a.forms[0], a.date, a.acc), text: a.text || '', hasText: !!a.text, quote: a.quote || '', hasQuote: !!a.quote,
         routineText: isRoutine ? 'Keystone read this ' + a.forms[0] + ' against ' + a.n + ' of ' + a.m + ' pillars. No pillar changed status, so the entry is kept and needs no review.' : '',
         open: () => this.setState({ alert: a.key }),
         agreed: f === 'agree', disagreed: f === 'disagree', agreeStyle: f === 'agree' ? btnOn : '', disagreeStyle: f === 'disagree' ? btnOn : '',
         feedbackText: f ? 'Saved: you ' + f + 'd.' : 'Kept with the update as feedback.',
         agree: set('agree'), disagree: set('disagree'),
-        corrAsk: f === 'disagree' && !cr, corrSaved: f === 'disagree' && !!cr,
+        corrAsk: !!f && !cr, corrSaved: !!f && !!cr, corrStatusAsk: disagrees,
+        whyLabel: disagrees ? 'Why do you disagree?' : 'Why do you agree? (optional)',
+        whyPlaceholder: disagrees ? 'For example, the decline is one-off and guidance is unchanged' : 'For example, the quote states the decline the pillar names',
+        savedLabel: disagrees ? 'Your correction' : 'Your reason',
         corrOpts: ['ON_TRACK', 'TO_REVIEW', 'INVALIDATED'].map((k) => ({ label: L[k], on: cd.status === k,
           style: cd.status === k ? chip(k) + '; border: 1px solid currentColor; cursor: pointer; min-height: 38px' : pillChip(false),
           go: () => setCd({ status: cd.status === k ? '' : k }) })),
         corrWhy: cd.why, setCorrWhy: (e) => setCd({ why: e && e.target ? e.target.value : '' }),
         corrSaveStyle: canCorr ? '' : 'opacity: .5; cursor: not-allowed',
         saveCorr: () => { if (!canCorr) return;
-          this.keep({ corr: { ...this.state.corr, [a.key]: { status: cd.status, why: cd.why.trim(), at: new Date().toISOString() } } }); },
-        corrLabel: cr ? L[cr.status] : '', corrBadge: cr ? badge(cr.status) : '', corrReason: cr ? cr.why : '',
+          this.keep({ corr: { ...this.state.corr, [a.key]: { status: disagrees ? cd.status : '', why: cd.why.trim(), at: new Date().toISOString() } } }); },
+        corrLabel: cr && cr.status ? L[cr.status] : '', corrBadge: cr && cr.status ? badge(cr.status) : 'display: none', corrReason: cr ? cr.why : '',
         editCorr: () => { const corr = { ...this.state.corr }; delete corr[a.key];
           this.keep({ corr, corrDraft: { ...this.state.corrDraft, [a.key]: { status: cr.status, why: cr.why } } }); },
         thread, noThread: !thread.length, draft,
@@ -916,7 +925,7 @@ class Component extends DCLogic {
         },
         doneLabel: done ? 'Reviewed ✓' : 'Mark reviewed',
         toggleDone: () => this.keep({ done: { ...this.state.done, [a.key]: !done } }),
-        addMissed: () => this.setState({ adding: { ticker: a.ticker, filing: a.date + '|' + a.forms[a.forms.length - 1], pillar: a.pillar || '', status: '', text: '' } }),
+        addMissed: () => this.setState({ adding: { ticker: a.ticker, filing: a.date + '|' + a.forms[a.forms.length - 1], pillar: a.pillar || '', status: '', quote: '', text: '' } }),
         toPillar: toPos(a.ticker, { picked: { ...S.picked, [a.ticker]: a.pillar } }) };
     };
     const alerts = shown.map(entry);
@@ -943,20 +952,21 @@ class Component extends DCLogic {
         showRow();
       } };
 
-    // add a finding Keystone missed
+    // flag a finding Keystone missed: position, filing, pillar, the quote and where it is, a status, a comment
     const AF = S.adding;
     const setAF = (patch) => this.setState({ adding: { ...this.state.adding, ...patch } });
     let F = {};
     if (AF) {
       const p = byTicker[AF.ticker];
       const fl = p.filings.filter((f) => f[2] > 0 || /^10-[KQ]/.test(f[1])).slice().reverse();
-      const ok = AF.filing && AF.pillar && AF.status && AF.text.trim();
+      const ok = AF.filing && AF.pillar && AF.status && (AF.quote || '').trim();
       F = { text: AF.text, setText: (e) => setAF({ text: e && e.target ? e.target.value : '' }),
+        quote: AF.quote || '', setQuote: (e) => setAF({ quote: e && e.target ? e.target.value : '' }),
         positions: DATA.map((x) => ({ label: x.company, on: x.ticker === AF.ticker, style: pillChip(x.ticker === AF.ticker), go: () => setAF({ ticker: x.ticker, filing: '', pillar: '' }) })),
         filings: fl.map((f) => { const id = f[0] + '|' + f[1]; return { label: fmt(f[0]) + ', ' + f[1], on: AF.filing === id, go: () => setAF({ filing: id }) }; }),
         pillars: p.pillars.map((x) => ({ label: x.id + ' ' + NAMES[p.ticker][x.id], on: AF.pillar === x.id, style: pillChip(AF.pillar === x.id), go: () => setAF({ pillar: x.id }) })),
-        statuses: [['INVALIDATED', 'Invalidated'], ['TO_REVIEW', 'To review'], ['ON_TRACK', 'On track'], ['NOTE', 'Worth noting, no change']].map(([id, label]) => ({ label, on: AF.status === id, style: pillChip(AF.status === id), go: () => setAF({ status: id }) })),
-        hint: ok ? '' : 'Pick a filing, a pillar and what it means, and describe what you found.',
+        statuses: [['INVALIDATED', 'Invalidated'], ['TO_REVIEW', 'To review'], ['ON_TRACK', 'On track']].map(([id, label]) => ({ label, on: AF.status === id, style: pillChip(AF.status === id), go: () => setAF({ status: id }) })),
+        hint: ok ? '' : 'Pick a filing, a pillar and a status, and paste the quote.',
         saveStyle: ok ? '' : 'opacity: .5; cursor: not-allowed',
         cancel: () => this.setState({ adding: null }),
         save: () => {
@@ -964,10 +974,44 @@ class Component extends DCLogic {
           const [date, form] = AF.filing.split('|');
           const fil = p.filings.find((f) => f[0] === date && f[1] === form) || [];
           const key = 'u' + Date.now();
-          this.keep({ added: [...this.state.added, { key, ticker: AF.ticker, date, form, acc: fil[4], pillar: AF.pillar, status: AF.status, text: AF.text.trim(), at: new Date().toISOString() }],
+          this.keep({ added: [...this.state.added, { key, ticker: AF.ticker, date, form, acc: fil[4], pillar: AF.pillar, status: AF.status, quote: AF.quote.trim(), text: AF.text.trim(), at: new Date().toISOString() }],
             adding: null, alert: key, view: 'inbox', filter: 'ALL', q: '' });
         } };
     }
+
+    // The feedback log: every ruling, comment and missed finding as one list, oldest first.
+    // A deployment would store this list and use it to check and improve Keystone (see the README).
+    const filingsOf = (c) => c.type === 'card' ? c.parts.map((x) => ({ form: x.form, date: x.date, accession: x.accession }))
+      : [{ form: c.forms[0], date: c.date, accession: c.acc || '' }];
+    const about = (c) => ({ position: c.ticker, pillar: c.pillar || '', filings: filingsOf(c) });
+    const entryOf = Object.fromEntries([...CARDS, ...ROUTINE, ...ADDED].map((c) => [c.key, c]));
+    this.feedbackLog = () => {
+      const now = this.state, entries = [];
+      Object.entries(now.feedback).forEach(([key, ruling]) => {
+        const c = entryOf[key], r = now.corr[key] || {};
+        if (!ruling || !c || c.type !== 'card') return;
+        entries.push({ type: 'ruling', at: r.at || now.fbAt[key] || '', role: 'analyst', ...about(c), previous_status: c.chain[0], keystone_status: c.to,
+          ruling, analyst_status: ruling === 'agree' ? c.to : (r.status || ''), reason: r.why || '', quotes: c.parts.flatMap((x) => x.quotes) });
+      });
+      Object.entries(now.thread).forEach(([key, msgs]) => {
+        const c = entryOf[key];
+        if (c) msgs.forEach((m) => entries.push({ type: 'comment', at: m.at, role: m.role.toLowerCase(), ...about(c), text: m.text }));
+      });
+      now.added.filter((a) => byTicker[a.ticker]).forEach((a) => entries.push({ type: 'missed_finding', at: a.at, role: 'analyst', position: a.ticker, pillar: a.pillar,
+        filings: [{ form: a.form, date: a.date, accession: a.acc || '' }], analyst_status: a.status, quote: a.quote || '', comment: a.text || '' }));
+      entries.sort((x, y) => (x.at || '').localeCompare(y.at || ''));
+      return { schema: 'keystone-feedback-log/1', exported_at: new Date().toISOString(), entries };
+    };
+    const downloadLog = () => {
+      const file = new Blob([JSON.stringify(this.feedbackLog(), null, 2)], { type: 'application/json' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = 'keystone-feedback-log.json';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
 
     // Source preview window (the filing text around a quote, quote highlighted)
     const PV = S.pv;
@@ -1190,9 +1234,10 @@ class Component extends DCLogic {
       role: S.role, otherRole: S.role === 'PM' ? 'Analyst' : 'PM', isAnalyst, roleStyle: roleStyle(S.role), toggleRole: () => this.keep({ role: S.role === 'PM' ? 'Analyst' : 'PM' }),
       showAll: S.showAll, toggleAll: () => this.setState({ showAll: !S.showAll, alert: null }),
       showAllText: 'Show filings with no change',
-      adding: !!AF, openAdd: () => this.setState({ adding: { ticker: S.filter === 'ALL' ? 'COST' : S.filter, filing: '', pillar: '', status: '', text: '' } }),
+      adding: !!AF, openAdd: () => this.setState({ adding: { ticker: S.filter === 'ALL' ? 'COST' : S.filter, filing: '', pillar: '', status: '', quote: '', text: '' } }),
       logoFail: (e) => { const tile = e && e.target && e.target.parentNode; if (tile) tile.classList.add('nologo'); },
-      openAddPos: () => this.setState({ adding: { ticker: S.pos, filing: '', pillar: '', status: '', text: '' } }),
+      openAddPos: () => this.setState({ adding: { ticker: S.pos, filing: '', pillar: '', status: '', quote: '', text: '' } }),
+      downloadLog,
       touring: t >= 0, ts, openNew: () => this.setState({ view: 'add', tour: -1 }),
       tourStart: tourGo(0), tourNext: tourGo(t + 1), tourBack: tourGo(t - 1),
       tourEnd: () => this.setState({ tour: -1 }),
