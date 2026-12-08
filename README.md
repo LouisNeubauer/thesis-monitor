@@ -4,7 +4,7 @@ Keystone is an AI agent that reads SEC filings for an investment analyst. The an
 
 By Nicolas Hong, Louis Neubauer, Robin Cen and Jose Plaza Carreras, for MIT 15.071 The AI Edge, Fall 2026 (Project 2). The code's working name is `thesis_monitor`. The full write-up is [`docs/details.md`](docs/details.md).
 
-To try it without installing anything, download [`docs/demo/keystone.html`](docs/demo/keystone.html) and open it in a browser. The page was built before the self-check was added, so it still shows a few "review request" cards.
+To try it without installing anything, download [`docs/demo/keystone.html`](docs/demo/keystone.html) and open it in a browser.
 
 ## The problem and today's process
 
