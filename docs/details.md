@@ -174,7 +174,7 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 - Sections are split with heading patterns. Unusual filings fall back to fixed-size chunks.
 - Filings only: no transcripts, news or prices. Pillars about valuation or sentiment are listed as untestable. Earnings call transcripts would be the first new source.
 - Companies may draft filings so that AI tools miss or play down bad news (Bloomberg Law 2026). Analysts still read the filings after going through Keystone and review every flag, and Keystone learns from their feedback and from findings they add that it missed.
-- Other notable items that touch no pillar (a new lawsuit, a management change) are off by default and have not been run on the eval theses yet. The risk-factor comparison is plain text: it shows which sentences were added, removed or reworded, not whether a change matters.
+- Other notable items that touch no pillar (a new lawsuit, a management change) are off by default and have not been run on the eval theses yet. The risk-factor comparison is plain text: it shows which sentences were added, removed or reworded, not whether a change matters. About a quarter of its reworded pairs are tiny edits, such as an added comma, and a 10-K is only compared when a full-length earlier risk-factor section is stored.
 - No yearly renewal yet. A thesis is monitored until it is replaced, and there is no step at the 12-month mark to keep, rewrite or retire each pillar with the year's history attached. Adding one needs versioned pillars and a renewal date for each thesis.
 - Not investment advice. The analyst makes every decision.
 
@@ -232,13 +232,13 @@ The file formats (`theses.jsonl`, `pillars_frozen.jsonl`, `labels_final.csv`) ar
 ### Tests
 
 ```bash
-pytest                                  # data layer and eval maths, offline
+pytest                                  # data layer, eval maths, comparison, notable items, feedback, previews; offline
 python -m scripts.check_monitor         # agent layer, offline; also check_decompose, check_route,
                                         # check_tools, check_assess, check_state, check_app
 python -m scripts.smoke_monitor         # real Haiku calls on two made-up filings (under a cent)
 ```
 
-Everything above runs from a fresh clone. `check_jury` and `check_run_eval` also make no API calls, but they need our private eval data in `data/private/` and the ingested filings, so they only run on our machines. The `smoke_*` scripts make real calls and default to Haiku.
+Everything above runs from a fresh clone, and GitHub runs `pytest` and the offline checks on every pull request (`.github/workflows/tests.yml`). `check_jury` and `check_run_eval` also make no API calls, but they need our private eval data in `data/private/` and the ingested filings, so they only run on our machines. The `smoke_*` scripts make real calls and default to Haiku.
 
 ## Deviations from the spec
 
@@ -251,4 +251,4 @@ Everything above runs from a fresh clone. `check_jury` and `check_run_eval` also
 
 ## Contributing
 
-Work on a branch and open a pull request; nobody pushes to `main`. Never commit `.env`, `data/` or `*.db` files. `CLAUDE.md` has the team's working rules, and `docs/spec.md` is the build plan as written on Dec 4. Where it differs from the README or this document, those are right.
+`CONTRIBUTING.md` has the map of the code, the working rules, the checks to run before a pull request and what needs our private data. Nobody pushes to `main`. `docs/spec.md` is the build plan as written on Dec 4. Where it differs from the README or this document, those are right.

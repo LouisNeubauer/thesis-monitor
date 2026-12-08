@@ -1,7 +1,8 @@
-"""The keyword-alert baseline: what the analyst gets today.
+"""The keyword-alert baseline: a naive floor for the agent.
 
-Spec: docs/spec.md section 7. This stands in for existing ticker and filing
-alerts. The agent has to beat it, or the project has not shown anything: a
+Spec: docs/spec.md section 7. This is a simple stand-in for ticker and filing
+alerts, not a model of how analysts work today. The agent has to beat it, or
+the project has not shown anything: a
 large language model that matches a regular expression is an expensive regular
 expression.
 

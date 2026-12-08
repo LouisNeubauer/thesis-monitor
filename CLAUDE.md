@@ -2,8 +2,9 @@
 Spec: docs/spec.md. Follow its signatures and schemas exactly.
 
 ## Code layout
-- Workstream A, data layer and evaluation: config, edgar_client, filings, parser, retrieval, verify, eval/, tests/, scripts/ingest.py
-- Workstream B, agent and app: llm, prompts, decompose, route, tools, assess, state, monitor, app/, scripts/decompose_all.py
+- Workstream A, data layer and evaluation: config, edgar_client, filings, parser, retrieval, verify, preview, compare, eval/, tests/, scripts/ingest.py, scripts/label_jury.py
+- Workstream B, agent and app: llm, prompts, decompose, route, tools, assess, state, notable, monitor, app/, scripts/decompose_all.py, scripts/run_demo.py, scripts/build_demo_html.py, docs/demo/
+- CONTRIBUTING.md has the full code map. Run pytest and the offline scripts/check_*.py before opening a PR (GitHub runs them too).
 - Shared: schemas.py, db.py, requirements.txt, README.md. Do not edit these unless the user explicitly asks.
 Keep each change inside one workstream where possible. If a change is needed in the other
 workstream, describe it in the pull request.
@@ -13,6 +14,7 @@ workstream, describe it in the pull request.
 - All filing reads go through retrieval.py with an as_of date.
 - Adding a package means adding it to requirements.txt in the same commit.
 - Python beginner on the team: keep code simple, comment intent.
+- Escape filing or model text with html.escape() before any unsafe_allow_html.
 
 ## Git
 - Never commit or push to main. Before starting work: git checkout main && git pull,

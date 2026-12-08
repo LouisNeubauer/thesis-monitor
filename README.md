@@ -20,6 +20,8 @@ each new filing, in date order:
 - Decompose turns the thesis into 3 to 5 pillars, each with what would prove it right and what would prove it wrong. Claims a filing can't check, such as valuation, are set aside. Nothing is monitored until the analyst approves.
 - Route picks the pillars a filing touches. Assess rates each one intact, weakening or broken, or reports no new evidence, with 1 to 3 quotes. Its tools can search earlier filings and its own earlier ratings, but never anything dated after the filing being assessed.
 - A status moves only on a quote found word for word in the filing. A card goes out when a status changes or a rating needs a human look. Every model call and its cost is logged. State lives in SQLite, and the analyst works in a Streamlit app.
+- Keystone learns from the analyst. Agree, disagree, comments and logged decisions are stored, and the analyst's past rulings on a pillar go into the next assessment of that pillar. This is retrieval of past decisions, not fine-tuning.
+- Beyond the pillars, each 10-K and 10-Q is compared with the latest earlier one, and the risk-factor passages that were added, removed or reworded are listed. This is plain text comparison, with no model call. An optional step (`NOTABLE_ITEMS=1`) also lists other notable items in a filing that touch no pillar, such as a new CEO or a lawsuit, each with a verified quote. It is off by default and has not been run on real filings yet.
 
 To see what the analyst sees without installing anything, open [`docs/demo/keystone.html`](docs/demo/keystone.html) in a browser (download it first, as GitHub shows the source). It replays our runs. In the demo the analyst can:
 
@@ -30,7 +32,8 @@ To see what the analyst sees without installing anything, open [`docs/demo/keyst
 - open every filing on SEC EDGAR
 - add a finding Keystone missed, which is recorded like any other entry
 - ask the "Ask Keystone" bubble about a position, a pillar or what needs review, with sources and buttons that open the right card (in the demo it answers from the replayed data, without a model call)
-- preview the source of a quote: a small window shows the filing text around it with the quote highlighted (filled in when the page is built from the database)
+- preview the source of a quote: a small window shows the filing text around it with the quote highlighted
+- see, on each position page, what changed in the risk factors of every 10-K and 10-Q
 
 Comments, decisions and added findings are kept in the browser only. In deployment every entry would reach the fund's research management platform through its API.
 
@@ -58,7 +61,8 @@ The analyst starts from a drafted judgment with its evidence, not a blank page, 
 
 - Small test set, labelled by an AI jury with no human check.
 - The models may know how these stocks did later; point-in-time retrieval and the quote check reduce this but can't rule it out.
-- Filings only: no transcripts, news or prices. No yearly thesis renewal yet.
+- Filings only: no transcripts, news or prices. No yearly thesis renewal yet (the demo shows a design for it, marked as not built).
+- The risk-factor comparison shows what changed, not whether it matters. About a quarter of its reworded pairs are tiny edits.
 - Companies may draft filings so that AI tools miss or play down bad news (Bloomberg Law 2026). Analysts still read the filings after going through Keystone and review every flag, and Keystone learns from their feedback and from the findings they add.
 - Keystone does not catch everything, and an analyst who trusts it too much could miss what its router never sent to be assessed.
 - Not investment advice. The analyst makes every decision.
@@ -73,7 +77,13 @@ python3.13 -m venv .venv && source .venv/bin/activate && pip install -r requirem
 cp .env.example .env                    # set ANTHROPIC_API_KEY and SEC_USER_AGENT
 python -m scripts.run_demo --budget 5   # Costco demo end to end, about $4 (output: reports/demo/demo.md)
 streamlit run app/streamlit_app.py      # add a thesis, approve pillars, read alerts
-pytest                                  # offline tests
+pytest                                  # offline tests, no API key needed
 ```
 
-The evaluation needs our private copies of the theses, so it can't be rerun from a fresh clone. `docs/details.md` has the full write-up, from design choices to every command. Released under the MIT License (`LICENSE`).
+The evaluation needs our private copies of the theses, so it can't be rerun from a fresh clone. `docs/details.md` has the full write-up, from design choices to every command.
+
+## Status and contributing
+
+The project is complete as a course prototype. Everything above is built and tested, and every pull request runs the offline tests on GitHub. The open items are in [`docs/open-questions.md`](docs/open-questions.md): the over-calling of "broken" comes first, then a real run of the notable items and a yearly renewal step.
+
+To work on the code, read [`CONTRIBUTING.md`](CONTRIBUTING.md). It has a map of the code, the team's rules, the checks to run and what needs our private data. Released under the MIT License (`LICENSE`).

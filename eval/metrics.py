@@ -1,4 +1,4 @@
-"""Scoring the agent against the human labels.
+"""Scoring the agent against the labels (in run v1, the AI jury's votes; see docs/jury_spec.md).
 
 Spec: docs/spec.md section 7. The evaluation unit is one pillar in one quarter.
 
