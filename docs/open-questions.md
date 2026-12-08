@@ -12,9 +12,9 @@ These were the open questions at the start of the project. Each one is now settl
 - New filings: the prototype replays a position's historical filings in date order. Production would poll EDGAR daily (docs/details.md, Impact, deployment and adoption).
 
 ## The agent
-- Steps: three model steps, not one agent. Decompose (strong model, once per thesis), route (fast model, once per filing) and assess (strong model with a tool loop, once per pillar a filing touches). Code verifies quotes and applies status rules.
+- Steps: three model steps, not one agent. Decompose (strong model, once per thesis), route (fast model, once per filing) and assess (strong model with a tool loop, once per pillar a filing touches). A weak rating gets one self-check call on the strong model before it counts. Code verifies quotes and applies status rules.
 - Labels: each pillar has written confirms-if and breaks-if tests, and the verdicts are defined in docs/spec.md section 4.2.
-- Quotes: a status only moves on a quote that verify.py finds in the filing, word for word or after whitespace and punctuation normalization. A failed quote sends the rating to review.
+- Quotes: a status only moves on a quote of at least 15 characters that verify.py finds in the filing, word for word or after whitespace and punctuation normalization. A failed or too-short quote triggers a self-check (selfcheck.py).
 
 ## Evaluation
 - Theses: six third-party write-ups, kept out of the repo in data/private/.
@@ -22,7 +22,7 @@ These were the open questions at the start of the project. Each one is now settl
 - Baseline: a keyword rule per pillar plus a naive tracker that alerts on every filing (eval/baseline.py).
 
 ## Output
-- What the analyst gets: a Streamlit app with status cards and an alert list with agree and disagree buttons, plus a command-line timeline. An alert fires only when a status changes or the agent asks for review.
+- What the analyst gets: a Streamlit app with status cards and an alert list with agree and disagree buttons, plus a command-line timeline. An alert fires only when a status changes; the agent re-checks weak ratings itself instead of asking for review.
 - How often it runs: once per filing. The prototype replays history; production would run on a daily poll.
 
 ## Tool changes after the first version (Dec 7 to 8)
@@ -42,7 +42,7 @@ The team agreed a list of changes on Dec 7. Where each one ended up:
 | 9 | "Send to research platform" button | Dropped. Entries would reach the platform through its API in deployment |
 | 10 | Other notable items per filing that touch no pillar | Built, off by default (`NOTABLE_ITEMS=1`). Tested offline, not yet run on real filings |
 | 11 | Comparison with the previous filing (risk factors) | Built (`compare.py`), checked on the real filings, shown in the demo and app |
-| 12 | Rewrite README and details to the new framing (keyword rule as a naive floor) | Done |
+| 12 | Rewrite README and details to the new framing (keyword rule as a naive floor) | Done. The README now also shows always answering "on track" (49%), which the keyword rule scores below, as the real bar |
 | 13 | Limitation: filings drafted to mislead AI tools | Added to README and details |
 | 14 | Raw `**` markdown in the demo | Fixed |
 | 15 | One card per pillar per day, naming both sources | Built, demo |
@@ -51,10 +51,13 @@ The team agreed a list of changes on Dec 7. Where each one ended up:
 
 Also added: a source preview for every quote (`preview.py`) and an "Ask Keystone" assistant in the demo, which answers from the replayed data without a model call.
 
+Changed on Dec 8: the agent re-checks weak ratings itself (`selfcheck.py`, `docs/self_check_spec.md`) instead of sending them to the analyst as review cards, a quote must be at least 15 characters to count, and the demo page was rebuilt without review cards. Run v1 came before this change.
+
 ## Open items
 
 - Over-calling of BROKEN (item 16): require the comparison the pillar's breaks-if test asks for, and treat falling short of a target as WEAKENING. Then rerun the evaluation.
 - How to evaluate Keystone without human labels (item 7): label at least one thesis by hand to measure the AI jury.
+- Evaluate the self-check: rerun the evaluation as v2 (`python -m eval.run_eval --split test --run-name v2 --budget 30`, about $24).
 - Run the notable items on the demo positions and judge whether they are useful or noisy.
 - Hide near-identical reworded pairs (above about 0.97 word similarity) in the risk-factor comparison, then rebuild the demo.
 - Yearly thesis renewal: versioned pillars and a renewal date per thesis. The demo shows the design.
