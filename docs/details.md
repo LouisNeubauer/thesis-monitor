@@ -2,7 +2,7 @@
 
 The long version of the README, with the design, prompts, evaluation details, deployment plan, deviations from the spec and every run and test command.
 
-Keystone assesses every new SEC filing against an investment thesis and re-checks its own weak ratings, so the analyst starts from a finished rating with its evidence.
+Keystone reads every new SEC filing, compares it against the pillars of an investment thesis, cites the exact section and sentence, and lets the analyst make the call. It re-checks its own weak ratings first, so the analyst starts from a finished rating with its evidence.
 
 Keystone started under the working name Thesis Monitor, and the code still uses it: the repo is `thesis-monitor` and the Python package is `thesis_monitor`.
 
@@ -188,9 +188,9 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 ### Adoption and change management
 
 - The analyst keeps the decision. Nothing is monitored until the analyst approves the pillars, and every alert asks the analyst to agree or disagree.
-- Start in shadow mode: one or two analysts, about ten positions, one quarter, alongside the existing quarterly thesis review. Compare what the agent flagged with what the review found.
+- Start in shadow mode: one or two analysts at a target firm, each tracking about ten positions, for one quarter, alongside the existing quarterly thesis review. Compare what the agent flagged with what the review found.
 - Measure adoption with the agree rate on alerts, alerts per position per week, and how much earlier than the review an invalidation was flagged. Expand only when the agree rate clears a bar the team sets in advance.
-- Every agree, disagree and comment is stored. The agree rate measures how often Keystone is right, disagreements show where the prompts need sharpening, and past rulings already flow into the assess prompt. These are also the human labels the eval lacks today.
+- Every agree, disagree and comment is stored. The agree rate measures how often the analyst accepts Keystone's rating, disagreements show where the prompts need sharpening, and past rulings already flow into the assess prompt. These are also the human labels the eval lacks today, and they would replace the AI judges. The README section "Analyst feedback loop" describes the log and how it would be used to retrain Keystone.
 
 ### Risks
 
@@ -201,7 +201,8 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 
 ## Limitations
 
-- Small evaluation set (5 test theses), graded against AI judges with no human check (see Deviations from the spec).
+- Small evaluation set (5 test theses), graded against AI judges with no human check (see Deviations from the spec). It is one AI judging another, in a single run, and there is no human ground truth.
+- The models are generalists. Claude Opus, Sonnet and Haiku were not fine-tuned on equity research or on any fund's past decisions. The only adaptation today is that the analyst's recent rulings are added to the assess prompt.
 - Two failure categories had no human review: no sample of assessments was checked for the wrong criterion, and the 21 hindsight flags were sorted by an AI assistant only.
 - All 20 test pillars were approved as drafted, so the decompose step was not tested on its own.
 - The self-check has not been evaluated, and it is Opus checking Opus, so it can repeat the assessor's mistakes.

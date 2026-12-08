@@ -1,6 +1,8 @@
 # Keystone
 
-Keystone is an agent that checks an investment thesis against every new SEC filing. An analyst pastes a thesis; a strong model splits it into 3 to 5 testable claims (pillars), which the analyst approves. For each new 10-K, 10-Q or 8-K, the agent rates every pillar the filing touches as ON_TRACK, TO_REVIEW or INVALIDATED (or NO_NEW_EVIDENCE / UNCERTAIN), backs each rating with quotes that code verifies against the filing, and raises an alert card only when a rating changes.
+Keystone reads every new SEC filing, compares it against your thesis pillars, cites the exact section and sentence, and lets the analyst make the call.
+
+An analyst pastes an investment thesis. A strong model splits it into 3 to 5 pillars, which are claims a filing can confirm or invalidate, and the analyst approves them. For each new 10-K, 10-Q or 8-K, Keystone rates every pillar the filing touches as on track, to review or invalidated. In the code these are ON_TRACK, TO_REVIEW and INVALIDATED, and Keystone can also answer NO_NEW_EVIDENCE or UNCERTAIN. Each rating comes with quotes that code checks word for word against the filing, with the section and paragraph they come from. An alert card is raised only when a rating changes, and the analyst agrees or disagrees with it and says why.
 
 MIT 15.071 The AI Edge, Fall 2026 (Project 2), by Nicolas Hong, Louis Neubauer, Robin Cen and Jose Plaza Carreras. The package is `thesis_monitor`. The problem, evaluation, impact, deployment and adoption plan are in [`docs/details.md`](docs/details.md).
 
@@ -151,8 +153,19 @@ This is where a moat could come from, and it is a hypothesis we have not tested.
 
 ## Limitations
 
-- The answer key comes from AI judges, not people. Matching on 58 of 80 checks means Keystone agreed with those judges 58 times. How often it would agree with an analyst is unknown. 80 checks on 5 companies is a small test.
-- Keystone changes ratings too often. Counting each pillar once per quarter, it changed a rating 27 times, and the judges disagreed with 19 of those changes.
+- The evaluation is one AI judging another. The answer key comes from three AI judges and no person checked it. Matching on 58 of 80 checks means Keystone agreed with those judges 58 times, in one run.
+- There is no human ground truth. We do not know how often Keystone, or the judges, would agree with an analyst. 80 checks on 5 companies is also a small test.
+- The models are generalists. Claude Opus, Sonnet and Haiku were not fine-tuned on equity research or on any fund's past decisions. Today the only adaptation is that the analyst's recent rulings are added to the prompt.
+- Keystone rates pillars invalidated too easily and changes ratings too often. 9 of its 24 invalidated calls were ones the judges did not make. Counting each pillar once per quarter, it changed a rating 27 times, and the judges disagreed with 19 of those changes.
 - Some outcomes produce no card: a rating the self-check holds or downgrades, and a 10-K/10-Q that could not be parsed (the run prints a warning). The app does not list them yet.
 - Filings only, no news or prices. Models may know later outcomes; point-in-time reads reduce this but cannot rule it out.
 - Not investment advice. Full list, risks and deployment needs: [`docs/details.md`](docs/details.md). MIT License ([`LICENSE`](LICENSE)).
+
+## Next steps
+
+1. Run a pilot with one or two analysts at a target firm, each tracking about 10 positions, alongside their usual thesis review.
+2. Measure two things in the pilot. The agree rate is the share of alert cards the analyst agrees with. The lead time is how much earlier Keystone flags a change than the analyst's own review would have.
+3. Use the feedback log from the pilot to retrain Keystone: first the prompts and their worked examples, then a model fine-tuned on the firm's rulings.
+4. Replace the AI judges with human analyst judges. The pilot's rulings become the answer key, starting with at least one thesis labeled by hand.
+
+The smaller open items, such as the over-called invalidated ratings and the untested self-check, are in [`docs/open-questions.md`](docs/open-questions.md).
