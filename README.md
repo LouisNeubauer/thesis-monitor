@@ -72,6 +72,12 @@ Two separate AIs appear in this test. Keystone is the system being tested. The j
 | Sees the other's answers? | No | No, never sees Keystone's ratings |
 | Its answer for one check | Its rating at the end of the quarter | The majority vote of the three judges |
 
+The three judges are the same AI model, each instructed to reason like a different investment professional, so the answer key reflects three ways a fund reads a filing:
+
+- Short seller: skeptical; looks hard for signs that the pillar is failing, but only calls it failing when the excerpts show it.
+- Portfolio manager who owns the stock: asks whether the original reason to own it still holds after this quarter.
+- Forensic accountant: reads the reported numbers closely (definitions, one-off items, non-GAAP adjustments) and checks whether the figures really show what is claimed.
+
 The judges said on track 39 times, weakening 24 times, broken 15 times, and no news 2 times. These 80 answers are the answer key; every score below means "how often a tool agreed with the judges". No person checked their votes. A different model and hidden company names keep the judges apart from Keystone, but not fully: both are Claude models and may make the same mistakes, and the pillars and keywords that picked the judges' excerpts came from Keystone's first step.
 
 ### What Keystone is compared with
