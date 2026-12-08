@@ -105,7 +105,7 @@ The eval runs the agent and a keyword-alert baseline over the 5 test theses (BLM
 
 Kappa is agreement corrected for chance (0 is chance, 1 is perfect); here it compares the agent with the jury, not two people. A position-quarter is one stock over one 3-month window (5 stocks × 4 quarters = 20). Strict recall counts only BROKEN; lenient also counts WEAKENING. A quote found in the filing shows the quote is real, not that it supports the rating.
 
-Agreement on running status carries the last status through quarters with no new evidence; a monitor that never alerts would score 49% on it. Agreement is counted per pillar-quarter, so each thesis carries 16 rows. Filing counts matter only for the naive filing tracker (one alert per filing, 317 alerts in total), where NWSA's 244 daily buyback notices out of its 259 counted filings dominate. One more NWSA notice was filed on the last day of the window; the agent processed it and the tracker's count leaves it out.
+Agreement on running status carries the last status through quarters with no new evidence; a monitor that never alerts would score 49% on it. Agreement is counted per pillar-quarter, so each thesis carries 16 rows. Filing counts matter only for the naive filing tracker (one alert per filing, 317 alerts in total), where NWSA's daily buyback notices dominate. NWSA filed 260 filings in the window, 245 of them buyback notices. The agent processed all 260. The tracker counts 259 and 244 because it leaves out the notice filed on the window's last day.
 
 The source theses are third-party write-ups and are not in the repo (`data/private/` is gitignored), so this table can only be reproduced with them.
 
@@ -172,6 +172,7 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 - Small evaluation set (5 test theses), labeled by an AI jury with no human check (see Deviations from the spec).
 - Two failure categories had no human review: no sample of assessments was checked for the wrong criterion, and the 21 hindsight flags were sorted by an AI assistant only.
 - All 20 test pillars were approved as drafted, so the decompose step was not tested on its own.
+- Learning from analyst feedback (past agree/disagree rulings shown to the assessor) never ran in the evaluation, because no feedback existed.
 - The agent's models and the jury's model may know how these stocks did after the thesis dates. Point-in-time retrieval, the jury's name masking and the quote gate reduce this but can't rule it out.
 - Sections are split with heading patterns. Unusual filings fall back to fixed-size chunks.
 - Filings only: no transcripts, news or prices. Pillars about valuation or sentiment are listed as untestable. Earnings call transcripts would be the first new source.

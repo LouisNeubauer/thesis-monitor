@@ -26,22 +26,23 @@ To try it without installing anything, download [`docs/demo/keystone.html`](docs
 
 ## Results
 
-We fed Keystone a year of real filings for 5 companies, filing by filing in date order, as if live, and compared it with a simple keyword rule.
+We fed Keystone a year of real filings for 5 companies, filing by filing in date order, as if live, and compared it with a simple keyword rule and with always answering "on track".
 
 **How each tool rates a pillar.** Keystone uses Claude to read the relevant sections of each filing and quotes the sentence behind its rating. The keyword rule doesn't read; it searches. Each pillar gets a few words chosen in advance (for Costco's pillar above, that could be "comparable sales"). The rule counts how often one of them appears within 30 words of a negative word such as "decline", "lower" or "loss": never means on track, once or twice weakening, three times or more broken, and no keyword at all means no news. So "comparable sales rose 6%, despite lower gas prices" counts as bad news.
 
 **The answer key.** The 5 companies have 4 pillars each, checked at the end of each of 4 quarters: 80 checks. For each check, three AI judges (Claude Sonnet) read excerpts from that quarter's filings, with company names hidden, and voted. The majority vote is the answer key (at least 2 of 3 agreed on every check): 39 on track, 24 weakening, 15 broken and 2 with no news.
 
-| Question | Keystone | Keyword rule |
-|---|---|---|
-| Of the 80 checks, how many matched the judges' answer? | 58 (72%) | 23 (29%) |
-| The judges said "broken" in 15 checks (7 pillars, some broken several quarters running). How many did the tool also call broken? | All 15 | 8 (and "weakening" in 5 more) |
-| How often did the tool say "broken", and how often did the judges agree? | 24 times, 15 agreed (about 6 in 10) | 49 times, 8 agreed (about 1 in 6) |
-| Did every quote it gave pass the word-for-word check? | Yes, all 432 (none failed) | It gives no quotes |
+| Question | Keystone | Keyword rule | Always "on track" |
+|---|---|---|---|
+| Of the 80 checks, how many matched the judges' answer? | 58 (72%) | 23 (29%) | 39 (49%) |
+| How far above chance is that agreement? (kappa: 0 is chance, 1 is perfect) | 0.58 | 0.01 | 0 |
+| The judges said "broken" in 15 checks (7 pillars, some broken several quarters running). How many did the tool also call broken? | All 15 | 8 (and "weakening" in 5 more) | None |
+| How often did the tool say "broken", and how often did the judges agree? | 24 times, 15 agreed (about 6 in 10) | 49 times, 8 agreed (about 1 in 6) | Never |
+| Did every quote it gave pass the word-for-word check? | Yes, all 432 (none failed) | It gives no quotes | It gives no quotes |
 
-For scale, a tool that always answered "on track" would match 39 of the 80 checks (49%). Keystone caught all 15 checks the judges called broken, and 15 of its 24 "broken" calls matched theirs. Its weakness is harshness: the judges rated the other 9 weakening (7) or on track (2).
+The keyword rule does worse than always answering "on track", so the bar Keystone has to clear is 49%, not 29%. Keystone caught all 15 checks the judges called broken, and 15 of its 24 "broken" calls matched theirs. Its weakness is harshness: the judges rated the other 9 weakening (7) or on track (2).
 
-Keystone sent 59 alert cards in the year, about one a month per company (34 when a rating changed, 25 asking the analyst to double-check a rating). A feed with one alert per filing would have sent 317 (73 without News Corp's daily share-buyback notices). Reading the filings cost $4.27 per company per year on Opus, about $130 for 30 companies. Full report: `reports/v1/results.md`.
+Keystone sent 59 alert cards in the year, about one a month per company (34 when a rating changed, 25 asking the analyst to double-check a rating). Counted only at quarter ends, as in Limitations below, those 34 changes become 27: a rating that moves twice within a quarter counts once there, or not at all if it moves back. A feed with one alert per filing would have sent 317 (73 without News Corp's daily share-buyback notices). Reading the filings cost $4.27 per company per year on Opus, about $130 for 30 companies. Full report: `reports/v1/results.md`.
 
 ## Limitations
 
@@ -49,6 +50,7 @@ Keystone sent 59 alert cards in the year, about one a month per company (34 when
 - Keystone changes its ratings too often. Counted at quarter ends rather than per alert card, 19 of its 27 rating changes disagreed with the judges (keyword rule: 25 of 30); 11 of those 19 involved "broken". A real quote shows the evidence exists, not that the rating is right, and filings that route skips are never assessed. The analyst reviews every alert.
 - The models may know how these stocks did later; showing only earlier documents and checking quotes reduce this but can't rule it out.
 - Filings only, with no news or prices, and no yearly review of the thesis yet. Time saved has not been measured.
+- The analyst's steps were not tested. All 20 pillars were approved as drafted, and learning from the analyst's feedback never ran in the evaluation because there was no feedback to learn from.
 - Companies may word filings so AI tools miss bad news (Bloomberg Law 2026), so analysts should still read key filings themselves.
 - Not investment advice.
 

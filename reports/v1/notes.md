@@ -14,7 +14,7 @@ Written for run v1 on 2026-12-05. If the tables above were regenerated after a r
 
 5. The 21 hindsight flags look like false positives, but no person checked them. An AI assistant sorted them. Each flagged rationale mentions a later date that also appears in the filing itself: company targets and plan periods (11), loan maturities (7), and fiscal-year names or announced effective dates (3). The detector only catches rationales that name a later date, so it cannot show that the models ignored what they know about these companies.
 
-6. Cost sits almost entirely in assessment. The run cost $21.33, about $0.30 per filing the agent assessed. The 307 Opus assessment calls took $21.12 and the 318 Haiku routing calls took $0.21, so NWSA's 245 daily buyback notices added almost nothing.
+6. Cost sits almost entirely in assessment. The run cost $21.33, about $0.30 per filing the agent assessed. The 223 assessments made 307 Opus calls (an assessment that uses tools takes several), which cost $21.12, and the 318 Haiku routing calls took $0.21, so NWSA's 245 daily buyback notices added almost nothing.
 
 The wrong_criterion count in the failure log is 0 because that category needs a manual review of sampled assessments, and none was done. It doesn't mean no such errors exist.
 
