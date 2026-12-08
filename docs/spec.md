@@ -33,7 +33,7 @@ A buy-side analyst or PM at a long-only or long/short equity fund who covers 30 
 1. Add position. The analyst enters ticker, thesis date and pastes the thesis text.
 2. Approve pillars. The agent proposes 3 to 5 testable pillars with "confirms if" and "breaks if" criteria. The analyst edits, approves or rejects each one. Nothing is monitored until a pillar is approved. This is the first human control point.
 3. Monitor. For each new filing (10-K, 10-Q, 8-K including exhibit 99.1), the agent decides which pillars it touches, gathers evidence, rates each touched pillar and cites exact quotes. Code verifies every quote and updates the pillar's status.
-4. Alert. An alert fires only when a pillar's status changes, or when the agent escalates (low confidence, repeated uncertainty, failed verification).
+4. Alert. An alert fires only when a pillar's status changes. A weak verdict (low confidence, repeated uncertainty, failed verification) is re-checked by the agent first (`selfcheck.py`).
 5. Review. The analyst opens the status card, reads the cited quote, and marks the alert "agree" or "disagree". This is the second control point and the source of adoption data.
 
 In the prototype, "new filing" is simulated by replaying a position's historical filings in date order up to a chosen date. The same code path would run on a daily EDGAR poll in production.
@@ -53,7 +53,7 @@ In the prototype, "new filing" is simulated by replaying a position's historical
 | T7 | Assemble evidence | Code | routed sections, pillar keywords | evidence excerpts within a token budget |
 | T8 | Assess pillar | LLM (strong), tool loop | pillar, history, excerpts, tools | verdict, confidence, rationale, quotes |
 | T9 | Verify quotes | Code | quotes, cached section text | verified flag, location (section, paragraph) |
-| T10 | Update state, alert, escalate | Code | verified assessment, current status | status history row, alert row |
+| T10 | Self-check weak verdicts (strong LLM), then update state and alert | Code + LLM | verified assessment, current status | status history row, alert row |
 | T11 | Render status card and alert history | Code (Streamlit) | DB state | UI |
 | T12 | Evaluate | Code + human labels | runs, labels | metrics report, failure log |
 
@@ -75,7 +75,8 @@ flowchart LR
     AS <-->|tool calls| TL["tools: search_sections, get_section, get_prior_assessments"]
     TL -->|point-in-time reads| DB
     AS --> VER[verify: quote check]
-    VER --> ST[state: status, alerts, escalation]
+    VER --> SC[self-check weak verdicts]
+    SC --> ST[state: status, alerts]
     ST --> DB
     DB --> UI[Streamlit: cards, alerts]
     DB --> EV[eval harness]
@@ -100,7 +101,7 @@ Assessor. The agentic step. A strong model gets the pillar, its status history a
 
 verify. Checks each quote against cached section text, word for word after whitespace and quote-mark normalization. An assessment whose quotes all fail is downgraded to UNCERTAIN.
 
-state. Applies the verdict to the pillar's status, writes the history row, fires an alert on change, and sets `needs_review` when escalation rules hit.
+state. Applies the verdict to the pillar's status, writes the history row, fires an alert on change. Weak verdicts are re-checked by the agent before this runs (`selfcheck.py`; `needs_review` is always 0).
 
 Streamlit UI. Thesis input, pillar approval, one status card per position, alert history with agree/disagree buttons.
 
@@ -114,7 +115,7 @@ Eval harness. Runs the agent and a keyword baseline over labeled theses and writ
 
 | Decision | Our choice | Alternatives considered | Why |
 |---|---|---|---|
-| LLM vs code split | LLM only reads and judges: T4 decompose, T6 route, T8 assess. Code fetches, parses, verifies quotes, tracks state, decides alerts and escalation. | LLM decides alerts; LLM extracts sections | Deterministic steps are testable and cheap. Alerting in code makes false-alert behavior auditable. Brief asks for "thoughtful choices about agent behavior". |
+| LLM vs code split | LLM only reads and judges: T4 decompose, T6 route, T8 assess, and the self-check in T10. Code fetches, parses, verifies quotes, tracks state, decides alerts and when to self-check. | LLM decides alerts; LLM extracts sections | Deterministic steps are testable and cheap. Alerting in code makes false-alert behavior auditable. Brief asks for "thoughtful choices about agent behavior". |
 | Model per step | Decompose and assess: `claude-opus-5-5`. Route: `claude-haiku-5-5`. Set in `.env`. No temperature setting: Opus 5.5 rejects it and Haiku 5.5 only accepts the default. | Sonnet 5.5 for assess; one model everywhere | Judgment errors are the main risk; decomposition runs once per thesis and assessment a few hundred times per eval, so volume is small. Routing is high volume and easy. Cost per eval run: `[__]` from `llm_calls`. |
 | Structured output | Every single-shot LLM call uses the API's structured outputs (`messages.parse` with the pydantic model as `output_format`); pydantic validates; one retry with the validation error. The assessor's tool loop ends with a `submit_assessment` tool call. | Forced tool call (`tool_choice` any/tool); free-text JSON + regex | `claude-opus-5-5` rejects forced `tool_choice` with a 400, so structured outputs are the only schema-guaranteed option that works on both Opus and Haiku. `call_structured` keeps its `tool_name` parameter for signature stability, unused. |
 | Agent loop | Assessor runs a tool loop with `tool_choice: any` and a terminal `submit_assessment` tool. After 4 non-terminal calls, code forces `submit_assessment`. | Single-shot assessment; LangGraph/CrewAI | Single-shot cannot compare against prior quarters, which most "breaks if" criteria need. A framework adds setup time we do not have. |
@@ -122,7 +123,7 @@ Eval harness. Runs the agent and a keyword baseline over labeled theses and writ
 | Retrieval | Section-level keyword ranking over cached sections in SQLite. | Vector DB, embeddings | Filings per company per year are few; keyword ranking over sections is enough and buildable in a day. The brief examples rule out a vector DB. |
 | When it searches | When a criterion compares to a prior period, or the current filing mentions a pillar topic without the number needed, the prompt tells it to fetch the prior filing's matching section. | Always fetch prior quarter | Fetching only when needed keeps cost down and makes tool use a visible decision we can evaluate. |
 | When it abstains | NO_NEW_EVIDENCE when routed sections contain nothing that bears on either criterion, or only repeat facts already assessed. UNCERTAIN when evidence exists but conflicts, a needed number is missing after search, or every quote fails verification. | Force a status every time | Forced answers are the main source of false alerts. Abstaining keeps the prior status. |
-| When it escalates | `needs_review = 1` if: verdict BROKEN; any status change at low confidence; UNCERTAIN on the same pillar in two consecutive touching filings; a quote failed verification; a 10-K or 10-Q fell back to chunk parsing. | Escalate everything | Escalation is the analyst's queue; it must stay short. Rule set lives in `state.py`. |
+| When it self-checks | One extra strong-model call re-checks the verdict before it is applied (`selfcheck.py`, replacing `needs_review = 1`) if: verdict BROKEN; any status change at low confidence; UNCERTAIN on the same pillar in two consecutive touching filings; a quote failed verification; a 10-K or 10-Q fell back to chunk parsing. | Analyst review queue (the original design) | No rating waits for a person to judge it, and a self-check costs about $0.07. Rule set lives in `state.check_reasons`. |
 | Status update rules | Initial status INTACT at approval `[ASSUMPTION]`. INTACT/WEAKENING/BROKEN verdicts set status; NO_NEW_EVIDENCE and UNCERTAIN carry status forward. A jump from BROKEN to INTACT requires high confidence, otherwise status becomes WEAKENING. | Model sets status directly | The hysteresis rule limits flip-flop alerts. |
 | State | Append-only `status_history` per pillar per filing; `assessments` keep raw and final verdict. Last two assessments are fed back to the assessor. | Keep only current status | History is needed for the card ("was INTACT"), for "repeat evidence" detection and for evaluation. |
 | Location in citations | Section title + paragraph number (e.g. "10-Q Part II Item 2, para 3"). | Page numbers as in the example card | EDGAR HTML has no reliable page numbers. Paragraph numbers are computed from the verified quote offset, so they are exact. |
@@ -652,8 +653,8 @@ def apply_assessment(conn, pillar_uid: str, a: Assessment, vq: list[VerifiedQuot
                      filing: FilingRecord, run_id: str, parse_quality: str) -> dict:
     """1) If verdict in {INTACT,WEAKENING,BROKEN} and no quote verified -> UNCERTAIN.
     2) Status rules from section 4.1 (carry forward, BROKEN->INTACT hysteresis).
-    3) Write assessment, quotes, status_history. 4) Alert on change; set
-    needs_review per escalation rules. Returns {'old','new','alert_id'|None}."""
+    3) Write assessment, quotes, status_history. 4) Alert on change only (weak verdicts
+    were self-checked before this call). Returns {'old','new','alert_id'|None}."""
 def card_line(pillar_id: str, old: str, new: str, filing: FilingRecord,
               vq: VerifiedQuote, section_title: str, confidence: str) -> str:
     """'P2 BROKEN (was INTACT). 10-Q filed 2024-05-02, Part II Item 2, para 3:
@@ -904,7 +905,8 @@ Course project, MIT 15.071 The AI Edge, Fall 2026.
     thesis -> decompose (LLM) -> analyst approval -> SQLite
     monitor, per filing in date order (as_of = filing date):
         route (fast LLM) -> assess (strong LLM, tool loop, max 4 calls)
-        -> verify quotes (code) -> state: status, alert, escalation (code)
+        -> verify quotes (code) -> self-check weak verdicts (strong LLM)
+        -> state: status, alert (code)
     Streamlit UI and eval harness read SQLite.
 
 - LLMs read and judge (decompose, route, assess). Code fetches, parses,

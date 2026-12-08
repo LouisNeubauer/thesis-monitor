@@ -1,6 +1,5 @@
 """Pillar status, written by code (docs/spec.md 4.1 and 6.3). The model gives a verdict;
-these rules decide the status, the alert and whether the analyst must review."""
-import json
+these rules decide the status, the alert and when the agent re-checks its own verdict."""
 import uuid
 
 from thesis_monitor.schemas import Assessment, FilingRecord, VerifiedQuote
@@ -10,7 +9,6 @@ MOVES = {"INTACT", "WEAKENING", "BROKEN"}  # verdicts that set status; the other
 ACTIONS = {"BROKEN": "Review position.",
            "WEAKENING": "Re-read thesis assumption before next filing.",
            "INTACT": "No action needed."}
-REVIEW_ACTION = "Read the cited section."
 # A quote this short ("5%", "decline") is found in almost any filing, so it proves nothing.
 # 15 characters: the shortest quote in the v1 eval is 18 (a table row), so no result changes.
 MIN_QUOTE_CHARS = 15
@@ -41,71 +39,85 @@ def _section_title(conn, section_id: str, as_of: str) -> str:
         return section_id
 
 
-def apply_assessment(conn, pillar_uid: str, a: Assessment, vq: list[VerifiedQuote],
-                     filing: FilingRecord, run_id: str, parse_quality: str) -> dict:
-    """1) If verdict in {INTACT,WEAKENING,BROKEN} and no quote verified -> UNCERTAIN.
-    2) Status rules from section 4.1 (carry forward, BROKEN->INTACT hysteresis).
-    3) Write assessment, quotes, status_history. 4) Alert on change; set
-    needs_review per escalation rules. Returns {'old','new','alert_id'|None}
-    plus 'assessment_id' and 'needs_review'. Commits, or rolls back on error.
-    Filings must be applied in date order (monitor does this).
+def _decide(conn, pillar_uid: str, a: Assessment, vq: list[VerifiedQuote],
+            filing: FilingRecord, run_id: str) -> dict:
+    """Rules 1 and 2, without writing anything: which quotes count, the final verdict,
+    and the old and new status. Shared by check_reasons and apply_assessment.
 
     Rule 1 is read as "no verified quote from this filing": the verdicts are defined
     by what the new filing contains, and the card must cite the filing it names. A quote
-    under MIN_QUOTE_CHARS does not count as verified, and it sends the card to review."""
+    under MIN_QUOTE_CHARS does not count as verified."""
     found = [q for q in vq if q.match_type in ("exact", "normalized")]
     verified = [q for q in found if q.section_id.startswith(filing.accession + ":")
                 and len(q.text.strip()) >= MIN_QUOTE_CHARS]
     final = "UNCERTAIN" if a.verdict in MOVES and not verified else a.verdict
-
     old = current_status(conn, pillar_uid, run_id)
     new = final if final in MOVES else old
     if old == "BROKEN" and new == "INTACT" and a.confidence != "high":
         new = "WEAKENING"  # hysteresis: a recovery needs high confidence
-    changed = new != old
+    return {"found": found, "verified": verified, "final": final, "old": old, "new": new}
 
-    # Escalation rules (spec 4.1). The UNCERTAIN streak looks at this pillar's previous
-    # assessment in this run, i.e. the previous filing that touched it.
+
+def check_reasons(conn, pillar_uid: str, a: Assessment, vq: list[VerifiedQuote],
+                  filing: FilingRecord, run_id: str, parse_quality: str) -> list[str]:
+    """Why this verdict is weak enough for the agent to re-check it (docs/self_check_spec.md).
+    These were the spec 4.1 escalation rules that used to ask the analyst to review.
+    An empty list means no self-check. Reads only; call it before apply_assessment."""
+    d = _decide(conn, pillar_uid, a, vq, filing, run_id)
+    # The UNCERTAIN streak looks at this pillar's previous assessment in this run,
+    # i.e. the previous filing that touched it.
     prev = conn.execute("SELECT verdict_final FROM assessments WHERE pillar_uid = ? AND run_id = ?"
                         " ORDER BY as_of DESC, created_at DESC, rowid DESC LIMIT 1",
                         (pillar_uid, run_id)).fetchone()
     reasons = []
     if a.verdict == "BROKEN":  # the model's own call, even if rule 1 downgraded it
         reasons.append("verdict BROKEN")
-    if changed and a.confidence == "low":
+    if d["new"] != d["old"] and a.confidence == "low":
         reasons.append("status change at low confidence")
-    if final == "UNCERTAIN" and prev and prev["verdict_final"] == "UNCERTAIN":
+    if d["final"] == "UNCERTAIN" and prev and prev["verdict_final"] == "UNCERTAIN":
         reasons.append("UNCERTAIN twice in a row")
     if any(q.match_type == "none" for q in vq):
         reasons.append("a quote failed verification")
-    if any(len(q.text.strip()) < MIN_QUOTE_CHARS for q in found):
+    if any(len(q.text.strip()) < MIN_QUOTE_CHARS for q in d["found"]):
         reasons.append("a quote is too short to count as evidence")
     if parse_quality == "fallback" and filing.form.split("/")[0] in ("10-K", "10-Q"):
         reasons.append(f"{filing.form} fell back to chunk parsing")
-    needs_review = bool(reasons)
+    return reasons
+
+
+def apply_assessment(conn, pillar_uid: str, a: Assessment, vq: list[VerifiedQuote],
+                     filing: FilingRecord, run_id: str, parse_quality: str) -> dict:
+    """1) If verdict in {INTACT,WEAKENING,BROKEN} and no quote verified -> UNCERTAIN.
+    2) Status rules from section 4.1 (carry forward, BROKEN->INTACT hysteresis).
+    3) Write assessment, quotes, status_history. 4) Alert only on a status change.
+    Returns {'old','new','alert_id'|None} plus 'assessment_id'. Commits, or rolls back
+    on error. Filings must be applied in date order (monitor does this).
+
+    No review cards: weak verdicts are re-checked by the agent before this is called
+    (check_reasons, selfcheck.py), so needs_review is always 0 and the alert's reason
+    is filled in by monitor.py with the self-check outcome. parse_quality is kept for
+    the spec signature; check_reasons uses it."""
+    d = _decide(conn, pillar_uid, a, vq, filing, run_id)
+    old, new, final, verified = d["old"], d["new"], d["final"], d["verified"]
+    changed = new != old
 
     # Look up the card's section title before writing anything, so a failure here
     # leaves no half-written rows.
-    pillar_id = pillar_uid.split(":")[-1]
     line = None
     if changed:  # a status move always has a verified quote from this filing (rule 1)
-        line = card_line(pillar_id, old, new, filing, verified[0],
+        line = card_line(pillar_uid.split(":")[-1], old, new, filing, verified[0],
                          _section_title(conn, verified[0].section_id, filing.filing_date), a.confidence)
-    elif needs_review:
-        line = (f"{pillar_id} review ({final}, status {new}): {'; '.join(reasons)}. "
-                f"{filing.form} filed {filing.filing_date}. Suggested action: {REVIEW_ACTION}")
 
     assessment_id = uuid.uuid4().hex
     alert_id = uuid.uuid4().hex if line else None
     with conn:  # all rows or none; commits (llm.py logs on its own connection)
         _write(conn, assessment_id, alert_id, line, run_id, pillar_uid, a, vq, filing,
-               final, old, new, changed, needs_review, reasons)
-    return {"old": old, "new": new, "alert_id": alert_id, "assessment_id": assessment_id,
-            "needs_review": needs_review}
+               final, old, new, changed)
+    return {"old": old, "new": new, "alert_id": alert_id, "assessment_id": assessment_id}
 
 
 def _write(conn, assessment_id, alert_id, line, run_id, pillar_uid, a, vq, filing,
-           final, old, new, changed, needs_review, reasons) -> None:
+           final, old, new, changed) -> None:
     conn.execute(
         "INSERT INTO assessments (assessment_id, run_id, pillar_uid, accession, as_of, verdict_raw,"
         " verdict_final, confidence, criteria_met, rationale, missing_information)"
@@ -127,7 +139,7 @@ def _write(conn, assessment_id, alert_id, line, run_id, pillar_uid, a, vq, filin
             "INSERT INTO alerts (alert_id, run_id, pillar_uid, accession, as_of, old_status, new_status,"
             " kind, needs_review, reason, card_line) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (alert_id, run_id, pillar_uid, filing.accession, filing.filing_date, old, new,
-             "status_change" if changed else "review", int(needs_review), json.dumps(reasons), line))
+             "status_change", 0, "[]", line))  # alerts only on change; monitor.py fills reason
 
 
 # ---------- analyst and PM notes on alert cards (Tool_Changes items 1, 2 and 3) ----------

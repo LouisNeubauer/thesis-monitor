@@ -152,13 +152,11 @@ def page_positions():
         q = ",".join("?" * len(uids))
         n_changes = conn.execute(f"SELECT COUNT(*) FROM alerts WHERE run_id = ? AND kind = 'status_change'"
                                  f" AND pillar_uid IN ({q})", (RUN_ID, *uids)).fetchone()[0]
-        n_review = conn.execute(f"SELECT COUNT(*) FROM alerts WHERE run_id = ? AND needs_review = 1"
-                                f" AND analyst_feedback IS NULL AND pillar_uid IN ({q})", (RUN_ID, *uids)).fetchone()[0]
         last = conn.execute(f"SELECT accession, as_of FROM status_history WHERE run_id = ? AND pillar_uid IN ({q})"
                             f" ORDER BY as_of DESC, accession DESC LIMIT 1", (RUN_ID, *uids)).fetchone()
         last_s = f"{forms(th['cik']).get(last['accession'], 'filing')} {last['as_of']}" if last else "-"
         table.append({"Ticker": th["ticker"], "Thesis": th["thesis_id"],
-                      "Worst": max(statuses, key=lambda s: RANK[s]), "Changes": n_changes, "Review": n_review,
+                      "Worst": max(statuses, key=lambda s: RANK[s]), "Changes": n_changes,
                       "Last filing": last_s})
     if table:
         st.dataframe(table, hide_index=True, width="stretch")
@@ -253,20 +251,22 @@ def status_card(t):
 # ---------- 4. Alerts ----------
 def page_alerts():
     st.header("4. Alerts")
+    # Status changes only: old review cards from before the self-check are not shown.
     rows = conn.execute("SELECT al.*, t.ticker FROM alerts al JOIN pillars p ON p.pillar_uid = al.pillar_uid"
-                        " JOIN theses t ON t.thesis_id = p.thesis_id WHERE al.run_id = ?"
+                        " JOIN theses t ON t.thesis_id = p.thesis_id WHERE al.run_id = ? AND al.kind = 'status_change'"
                         " ORDER BY al.as_of DESC, al.rowid DESC", (RUN_ID,)).fetchall()
     if not rows:
         st.info("No alerts yet. Run the monitor on page 3.")
         return
     for al in rows:
         pid = al["pillar_uid"].split(":")[-1]
-        change = (f"{al['old_status']} -> {al['new_status']}" if al["kind"] == "status_change"
-                  else "review: " + "; ".join(json.loads(al["reason"] or "[]")))
-        star = " *" if al["needs_review"] else ""
         fb = al["analyst_feedback"]
-        with st.expander(f"{al['as_of']}, {al['ticker']} {pid}: {change}{star}" + (f" ({fb})" if fb else "")):
+        with st.expander(f"{al['as_of']}, {al['ticker']} {pid}: {al['old_status']} -> {al['new_status']}"
+                         + (f" ({fb})" if fb else "")):
             st.write(al["card_line"])
+            why = json.loads(al["reason"] or "[]")
+            if any(w.startswith("self-check") for w in why):  # older rows hold review reasons, not a check
+                st.caption("Agent self-check: " + "; ".join(why))
             a = conn.execute("SELECT * FROM assessments WHERE run_id = ? AND pillar_uid = ? AND accession = ?"
                              " ORDER BY rowid DESC LIMIT 1", (RUN_ID, al["pillar_uid"], al["accession"])).fetchone()
             if a:

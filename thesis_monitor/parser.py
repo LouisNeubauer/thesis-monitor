@@ -316,7 +316,7 @@ def split_sections(text: str, form: str, accession: str) -> tuple[list[Section],
 
     parse_quality is 'ok' when headings were found, 'fallback' when a periodic
     filing had to be cut into fixed-size chunks instead, and 'failed' when there
-    is no usable text at all. monitor.py escalates a pillar to needs_review when
+    is no usable text at all. monitor.py has the agent self-check a verdict when
     its evidence came from a fallback parse, so this flag has to be honest.
     """
     family = _form_family(form)

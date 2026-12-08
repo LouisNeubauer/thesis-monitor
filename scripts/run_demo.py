@@ -77,7 +77,8 @@ def report(conn, cik: str, window_end: str) -> str:
     forms = {f.accession: f.form for f in filings}
     wanted = {p["pillar_uid"] for p in pillars}
     done = sum(1 for f in filings if wanted and wanted <= monitor._done_pillars(conn, RUN_ID, f.accession))
-    alerts = conn.execute("SELECT * FROM alerts WHERE run_id = ? ORDER BY as_of, created_at", (RUN_ID,)).fetchall()
+    alerts = conn.execute("SELECT * FROM alerts WHERE run_id = ? AND kind = 'status_change'"  # old review rows hidden
+                          " ORDER BY as_of, created_at", (RUN_ID,)).fetchall()
     final = {}
     for r in conn.execute("SELECT pillar_uid, new_status FROM status_history WHERE run_id = ? ORDER BY as_of, id",
                           (RUN_ID,)):
@@ -112,12 +113,11 @@ def report(conn, cik: str, window_end: str) -> str:
         "",
         "## What the analyst would have seen",
         "",
-        "Every alert card in date order. A card appears only when a status changes or the agent asks for a "
-        "human look (marked review). Quotes are checked word for word against the filing and shown as stored; "
-        "a quote with `|` in it is a table row.",
+        "Every alert card in date order. A card appears only when a status changes; the agent re-checks a "
+        "weak verdict itself before it moves a status. Quotes are checked word for word against the filing "
+        "and shown as stored; a quote with `|` in it is a table row.",
         "",
-        *[f"- {a['as_of']} {forms.get(a['accession'], '')}{' (review)' if a['kind'] == 'review' else ''}: "
-          f"{_line(a['card_line'])}" for a in alerts],
+        *[f"- {a['as_of']} {forms.get(a['accession'], '')}: {_line(a['card_line'])}" for a in alerts],
         *(["- No alerts: no pillar changed status."] if not alerts else []),
         "",
         "## Status at the end of the window",

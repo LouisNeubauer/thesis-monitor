@@ -3,7 +3,7 @@ Spec: docs/spec.md. Follow its signatures and schemas exactly.
 
 ## Code layout
 - Workstream A, data layer and evaluation: config, edgar_client, filings, parser, retrieval, verify, preview, compare, eval/, tests/, scripts/ingest.py, scripts/label_jury.py
-- Workstream B, agent and app: llm, prompts, decompose, route, tools, assess, state, notable, monitor, app/, scripts/decompose_all.py, scripts/run_demo.py, scripts/build_demo_html.py, docs/demo/
+- Workstream B, agent and app: llm, prompts, decompose, route, tools, assess, selfcheck, state, notable, monitor, app/, scripts/decompose_all.py, scripts/run_demo.py, scripts/build_demo_html.py, docs/demo/
 - CONTRIBUTING.md has the full code map. Run pytest and the offline scripts/check_*.py before opening a PR (GitHub runs them too).
 - Shared: schemas.py, db.py, requirements.txt, README.md. Do not edit these unless the user explicitly asks.
 Keep each change inside one workstream where possible. If a change is needed in the other

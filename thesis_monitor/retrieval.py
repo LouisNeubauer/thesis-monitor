@@ -112,7 +112,7 @@ def filings_for(
 def parse_quality_for(conn, accession: str) -> str:
     """The parse quality recorded for a filing: 'ok', 'fallback' or 'failed'.
 
-    monitor.py escalates a pillar to needs_review when its evidence came from a
+    monitor.py has the agent self-check a verdict whose evidence came from a
     fallback parse. This exists so that read goes through retrieval like every
     other filing read, rather than monitor.py querying the table directly.
     """
