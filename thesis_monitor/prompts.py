@@ -150,3 +150,37 @@ def render_rulings_block(rulings: list[dict]) -> str:
     lines = [f"- {r['as_of']}: you called {r['call']}; the analyst {r['feedback']}d."
              + (f" Comment: {r['comment']}" if r["comment"] else "") for r in rulings]
     return ANALYST_RULINGS.format(rulings_block="\n".join(lines))
+
+
+# --- other notable items (notable.py, Tool_Changes item 10) -------------------
+
+NOTABLE_SYSTEM = """\
+You read one SEC filing for an equity analyst who already tracks a list of thesis
+pillars. Those pillars are covered elsewhere. Your job is everything else: list the
+qualitative changes in this filing that an analyst holding the stock would want to
+know about and that touch none of the pillars below.
+
+Good examples: a new CEO, CFO or director; a new or settled lawsuit or regulatory
+investigation; an acquisition, divestiture or restructuring; a new risk factor; a
+restatement, auditor change or material weakness; a dividend or buyback change; a
+covenant breach or new debt.
+
+Rules:
+- At most 5 items, most important first. Return an empty list when nothing qualifies.
+  Routine boilerplate, recurring numbers and anything a pillar already covers do not
+  qualify.
+- Each item needs one quote copied word for word from the filing (one or two
+  sentences) and the section_id it comes from. Items whose quote cannot be found in
+  the filing are dropped.
+- headline: one plain sentence, under 20 words, saying what changed.
+"""
+
+NOTABLE_USER = """\
+Filing: {form} filed {filing_date}
+
+Pillars already tracked (do not report on these):
+{pillars_block}
+
+Filing text, by section:
+{sections_block}
+"""

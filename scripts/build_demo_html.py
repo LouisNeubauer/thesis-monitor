@@ -12,7 +12,7 @@ import sqlite3
 from pathlib import Path
 
 from eval.dataset import quarter_bounds, quarter_of, window_end_for
-from thesis_monitor import preview, retrieval
+from thesis_monitor import compare, notable, preview, retrieval
 from thesis_monitor.config import REPO_ROOT
 
 DB = REPO_ROOT / "data" / "thesis_monitor.db"
@@ -83,8 +83,33 @@ def export() -> list[dict]:
         book.append({"id": tid, "ticker": t["ticker"], "cik": t["cik"], "company": NAMES[t["ticker"]], "start": start, "end": end, "source": "Our own demo thesis, written for testing" if run == "demo-cost" else head.split(" - ", 1)[-1],
                      "pillars": pillars, "alerts": alerts, "quarters": quarters,
                      "filings": [[f["filing_date"], f["form"], n_assess.get(f["accession"], 0), alert_acc.get(f["accession"], []), f["accession"]]
-                                 for f in filings]})
+                                 for f in filings],
+                     "riskDiffs": risk_diffs(con, t["cik"], filings),
+                     # other notable items (item 10): only present for runs made with NOTABLE_ITEMS=1
+                     "notable": [{"date": n["filing_date"], "form": n["form"], "accession": n["accession"],
+                                  "items": [{"headline": i["headline"], "quote": i["quote"], "section": i["section"]} for i in n["items"]]}
+                                 for n in notable.notes_for(con, tid, run)]})
     return book
+
+
+def _cut(text: str, n: int = 480) -> str:
+    """Shorten a paragraph for the page, at a word boundary."""
+    return text if len(text) <= n else text[:n].rsplit(" ", 1)[0] + "…"
+
+
+def risk_diffs(con, cik: str, filings: list[dict]) -> list[dict]:
+    """Risk-factor changes of each 10-K/10-Q against the previous one (compare.py), only where something changed."""
+    out = []
+    for f in filings:
+        r = compare.compare_risk_factors(con, cik, f["accession"], as_of=f["filing_date"])
+        if not r or not (r["n_added"] or r["n_removed"] or r["n_reworded"]):
+            continue
+        out.append({"date": r["filing_date"], "form": r["form"], "accession": r["accession"],
+                    "prevDate": r["prev_date"], "prevForm": r["prev_form"],
+                    "n": [r["n_added"], r["n_removed"], r["n_reworded"]],
+                    "added": [_cut(p) for p in r["added"][:4]], "removed": [_cut(p) for p in r["removed"][:4]],
+                    "reworded": [_cut(x["after"]) for x in r["reworded"][:4]]})
+    return out
 
 
 def js(value) -> str:

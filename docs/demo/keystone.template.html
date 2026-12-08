@@ -412,6 +412,29 @@ textarea.inp{resize:vertical}
 </sc-for>
 </div>
 </section>
+<sc-if value="{{P.hasNotable}}" hint-placeholder-val="{{false}}">
+<section class="panel pad" aria-labelledby="nt-h" style="display: flex; flex-direction: column; gap: 14px">
+<div class="ch"><span class="cicon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"></path></svg></span><h2 id="nt-h" class="h2">Other notable items</h2><span class="muted">Changes in the filings that touch none of the pillars, such as a new CEO or a lawsuit. Every item quotes the filing.</span></div>
+<sc-for list="{{P.notable}}" as="n" hint-placeholder-count="2">
+<div style="border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 10px">
+<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 8px"><b>{{n.label}}</b><a href="{{n.link}}" target="_blank" rel="noopener" style="font-size: 14px; font-weight: 500; white-space: nowrap">Open on SEC EDGAR ↗</a></div>
+<sc-for list="{{n.items}}" as="i" hint-placeholder-count="2"><div style="display: flex; flex-direction: column; gap: 4px"><span style="font-weight: 500">{{i.headline}}</span><span style="font-size: 14px; color: var(--ink2); background: var(--quote); border-radius: 12px; padding: 8px 12px">{{i.quote}} <span class="muted">({{i.section}})</span></span></div></sc-for>
+</div>
+</sc-for>
+</section>
+</sc-if>
+<sc-if value="{{P.hasRf}}" hint-placeholder-val="{{false}}">
+<section class="panel pad" aria-labelledby="rf-h" style="display: flex; flex-direction: column; gap: 14px">
+<div class="ch"><span class="cicon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M7 4h7l5 5v11H7z"></path><path d="M14 4v5h5M10 14h6M13 11v6"></path></svg></span><h2 id="rf-h" class="h2">What changed in the risk factors</h2><span class="muted">Each 10-K and 10-Q against the previous one of the same type. Plain text comparison, no AI.</span></div>
+<sc-for list="{{P.rf}}" as="d" hint-placeholder-count="2">
+<div style="border-top: 1px solid var(--line); padding-top: 12px; display: flex; flex-direction: column; gap: 8px">
+<div class="row" style="justify-content: space-between; flex-wrap: wrap; gap: 8px"><span><b>{{d.label}}</b> <span class="muted">{{d.against}}: {{d.counts}}</span></span><span class="row" style="gap: 14px; align-items: center"><a href="{{d.link}}" target="_blank" rel="noopener" style="font-size: 14px; font-weight: 500; white-space: nowrap">Open on SEC EDGAR ↗</a><button type="button" class="btn" onClick="{{d.toggle}}" aria-expanded="{{d.open}}">{{d.btn}}</button></span></div>
+<sc-for list="{{d.items}}" as="x" hint-placeholder-count="0"><div style="display: flex; gap: 10px; align-items: flex-start"><span style="{{x.tagStyle}}; flex: 0 0 92px; text-align: center">{{x.tag}}</span><p style="margin: 0; font-size: 14px; color: var(--ink2)">{{x.text}}</p></div></sc-for>
+<sc-if value="{{d.more}}" hint-placeholder-val="{{false}}"><span class="muted" style="font-size: 13px">Showing the first few of each. The full list is on the filing.</span></sc-if>
+</div>
+</sc-for>
+</section>
+</sc-if>
 <section class="pill" aria-labelledby="pl-h">
 <div style="display: flex; flex-direction: column; gap: 10px">
 <h2 id="pl-h" class="h2" style="margin-bottom: 4px">Pillars</h2>
@@ -743,7 +766,7 @@ class Component extends DCLogic {
     let seen = false, saved = {};
     try { seen = !!localStorage.getItem('keystone-welcome-seen'); saved = JSON.parse(localStorage.getItem(STORE) || '{}'); } catch (e) {}
     this.state = { view: 'inbox', filter: 'ALL', alert: null, pos: 'COST', picked: {}, intro: !seen, tour: -1, q: '', showAll: false,
-      draft: {}, pick: {}, adding: null, pv: null, chat: { open: false, msgs: [], draft: '' }, feedback: {}, done: {}, thread: {}, added: [], role: 'Analyst',
+      draft: {}, pick: {}, adding: null, pv: null, rfOpen: null, chat: { open: false, msgs: [], draft: '' }, feedback: {}, done: {}, thread: {}, added: [], role: 'Analyst',
       add: { step: 'write', ticker: 'COST', date: '2023-03-15', text: this.thesis, edits: {}, decide: {} }, renew: {} };
     KEPT.forEach((k) => { if (saved[k] !== undefined) this.state[k] = saved[k]; });
   }
@@ -1089,8 +1112,23 @@ class Component extends DCLogic {
       });
       months.push({ name: MN[m] + (months.length === 0 || m === 0 ? ' ' + y : ''), filings, more: inMonth.length - keep.length, hasMore: inMonth.length > keep.length });
     }
+    // Risk factors: what each 10-K/10-Q added, dropped or reworded against the previous one (compare.py).
+    // Older pages built before this existed have no riskDiffs, and the section stays hidden.
+    const RF_KIND = { added: ['Added', badge('INTACT')], removed: ['Removed', badge('BROKEN')], reworded: ['Reworded', badge('WEAKENING')] };
+    const rf = (pos.riskDiffs || []).slice().reverse().map((d) => {
+      const key = pos.ticker + d.accession;
+      const open = S.rfOpen === key;
+      const items = open ? ['added', 'removed', 'reworded'].flatMap((k) => d[k].map((text) => ({ tag: RF_KIND[k][0], tagStyle: RF_KIND[k][1], text }))) : [];
+      const counts = [[d.n[0], 'added'], [d.n[1], 'removed'], [d.n[2], 'reworded']].filter((x) => x[0]).map((x) => x[0] + ' ' + x[1]).join(', ');
+      return { label: d.form + ' filed ' + fmt(d.date), against: 'against the ' + d.prevForm + ' filed ' + fmt(d.prevDate), counts: counts + ' paragraph' + (d.n[0] + d.n[1] + d.n[2] > 1 ? 's' : ''),
+        open, items, more: d.n[0] + d.n[1] + d.n[2] > items.length && open, btn: open ? 'Hide' : 'Show the paragraphs',
+        toggle: () => this.setState({ rfOpen: open ? null : key }), link: edgar(pos.ticker, d.form, d.date, d.accession) };
+    });
+    // Other notable items (notable.py): changes in a filing that touch no pillar. Only in runs made with NOTABLE_ITEMS=1.
+    const notable = (pos.notable || []).map((n) => ({ label: n.form + ' filed ' + fmt(n.date), link: edgar(pos.ticker, n.form, n.date, n.accession),
+      items: n.items.map((i) => ({ headline: i.headline, quote: '\u201C' + i.quote + '\u201D', section: i.section })) }));
     const nIntact = pos.pillars.filter((p) => p.status === 'INTACT').length;
-    const P = { startF: fmt(pos.start), ticker: pos.ticker, company: pos.company, source: pos.source, window: fmt(pos.start) + ' to ' + fmt(pos.end),
+    const P = { rf, hasRf: rf.length > 0, notable, hasNotable: notable.length > 0, startF: fmt(pos.start), ticker: pos.ticker, company: pos.company, source: pos.source, window: fmt(pos.start) + ' to ' + fmt(pos.end),
       title: TITLES[pos.ticker] || pos.company, pillars, months,
       untestable: UNTESTABLE[pos.ticker] || [], hasUntestable: !!UNTESTABLE[pos.ticker],
       stats: [{ v: nIntact + ' of ' + nPill, l: 'pillars intact' }, { v: String(pos.alerts.length), l: 'alert cards' }, { v: String(pos.filings.length), l: 'filings read' },

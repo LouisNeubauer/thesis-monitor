@@ -8,7 +8,7 @@ import json
 import uuid
 from contextlib import closing
 
-from thesis_monitor import assess, config, db, route, state
+from thesis_monitor import assess, config, db, notable, route, state
 from thesis_monitor.schemas import FilingRecord, Pillar
 
 FAR_FUTURE = "9999-12-31"
@@ -105,6 +105,12 @@ def process_filing(conn, thesis_id: str, accession: str, run_id: str) -> list[di
     if not sections or parse_quality == "failed":
         _no_sections(conn, thesis_id, todo, filing, run_id, parse_quality)
         return []
+    if config.NOTABLE_ITEMS:  # opt-in: other notable items that touch no pillar (notable.py)
+        try:
+            notable.note_filing(conn, thesis_id, filing, sections, pillars, run_id)
+        except Exception as e:  # an extra; it must never stop the pillar monitoring
+            conn.rollback()
+            _record_failure(conn, run_id, "notable_error", None, accession, f"{thesis_id}: {e!r}")
     routes = {r.pillar_id: r for r in route.route(filing, sections, todo, run_id)}
     by_id = {s.section_id: s for s in sections}
     changes = []

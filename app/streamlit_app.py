@@ -18,7 +18,7 @@ import streamlit as st  # noqa: E402
 
 import html  # noqa: E402
 
-from thesis_monitor import db, decompose, monitor, preview, state  # noqa: E402
+from thesis_monitor import compare, db, decompose, monitor, notable, preview, state  # noqa: E402
 from thesis_monitor.schemas import Pillar  # noqa: E402
 
 RUN_ID = "app"  # app runs resume and accumulate; eval runs use their own run_id
@@ -165,6 +165,47 @@ def page_positions():
     t = pick_thesis("Status card", key="card_for")
     if t:
         status_card(t)
+        notable_items(t)
+        risk_factor_changes(t, as_of.isoformat())
+
+
+def notable_items(t):
+    """Item 10: other notable items per filing that touch no pillar. Filled only with NOTABLE_ITEMS=1."""
+    notes = notable.notes_for(conn, t["thesis_id"], RUN_ID)
+    if not notes:
+        return
+    st.subheader("Other notable items")
+    st.caption("Changes in the filings that touch none of the pillars. Every item quotes the filing word for word.")
+    for n in notes:
+        st.markdown(f"**{n['form']} filed {n['filing_date']}**")
+        for it in n["items"]:
+            st.markdown(f"- {it['headline']}  \n  > {it['quote']}  \n  <small>{it['section']}, para {it['paragraph_no']}</small>",
+                        unsafe_allow_html=True)
+
+
+def risk_factor_changes(t, as_of: str):
+    """Item 11: what a 10-K/10-Q added, removed or reworded in its risk factors vs the previous one."""
+    from thesis_monitor import retrieval  # Workstream A
+    periodic = [f for f in retrieval.filings_for(conn, t["cik"], as_of) if f.form in compare.FORMS]
+    if not periodic:
+        return
+    st.subheader("What changed in the risk factors")
+    st.caption("Each 10-K and 10-Q against the previous one of the same type. Plain text comparison, no AI.")
+    labels = {f"{f.form} filed {f.filing_date}": f for f in reversed(periodic)}
+    f = labels[st.selectbox("Filing", list(labels), key="rf_for")]
+    r = compare.compare_risk_factors(conn, t["cik"], f.accession, as_of=f.filing_date)
+    if r is None:
+        st.info("Nothing to compare: no Risk Factors section here or in the previous filing of this type.")
+        return
+    st.markdown(f"Against the {r['prev_form']} filed {r['prev_date']}: **{r['n_added']} added, "
+                f"{r['n_removed']} removed, {r['n_reworded']} reworded** paragraphs.")
+    for p in r["added"]:
+        st.success(p, icon="➕")
+    for p in r["removed"]:
+        st.error(p, icon="➖")
+    for x in r["reworded"]:
+        with st.expander("Reworded: " + x["after"][:90] + "…"):
+            st.markdown(f"**Before:** {x['before']}\n\n**Now:** {x['after']}")
 
 
 def status_card(t):
