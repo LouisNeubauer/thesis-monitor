@@ -111,6 +111,8 @@ assert any("Nothing to compare" in i.value for i in at.info), [i.value for i in 
 page("4. Alerts")
 labels = [e.label for e in at.expander]  # no review marker: the agent self-checks instead
 assert len(labels) == 2 and labels[0].endswith("INTACT -> BROKEN") and "*" not in labels[0], labels
+assert any(c.value == "Agent self-check: verdict BROKEN; self-check: confirmed BROKEN" for c in at.caption), \
+    [c.value for c in at.caption]
 at.button[0].click().run()  # "Agree" on the newest alert
 assert not at.exception, at.exception
 with closing(db.connect()) as c:
