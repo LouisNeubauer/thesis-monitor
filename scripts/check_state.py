@@ -119,6 +119,13 @@ with closing(db.connect()) as conn:
     # BROKEN with no quotes at all still escalates
     _, r = apply(A("BROKEN"), vq=[])
     assert r["needs_review"] and alert(r)["kind"] == "review", r
+    # A quote too short to prove anything ("5%") cannot move the status, and the card goes to review
+    f = filing()
+    short = [VerifiedQuote(section_id=f"{f.accession}:MDA", text="5%", match_type="exact",
+                           char_offset=0, paragraph_no=1)]
+    r = state.apply_assessment(conn, UID, A("WEAKENING"), short, f, RUN, "ok")
+    assert r["new"] == r["old"] and alert(r)["kind"] == "review", r
+    assert "a quote is too short to count as evidence" in json.loads(alert(r)["reason"]), alert(r)["reason"]
     # paragraph 0 is kept on the card
     f0 = filing()
     q0 = VerifiedQuote(section_id=f"{f0.accession}:MDA", text="q", match_type="exact", char_offset=0, paragraph_no=0)

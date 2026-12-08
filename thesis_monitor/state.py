@@ -11,6 +11,9 @@ ACTIONS = {"BROKEN": "Review position.",
            "WEAKENING": "Re-read thesis assumption before next filing.",
            "INTACT": "No action needed."}
 REVIEW_ACTION = "Read the cited section."
+# A quote this short ("5%", "decline") is found in almost any filing, so it proves nothing.
+# 15 characters: the shortest quote in the v1 eval is 18 (a table row), so no result changes.
+MIN_QUOTE_CHARS = 15
 
 
 def current_status(conn, pillar_uid: str, run_id: str) -> str:
@@ -48,9 +51,11 @@ def apply_assessment(conn, pillar_uid: str, a: Assessment, vq: list[VerifiedQuot
     Filings must be applied in date order (monitor does this).
 
     Rule 1 is read as "no verified quote from this filing": the verdicts are defined
-    by what the new filing contains, and the card must cite the filing it names."""
-    verified = [q for q in vq if q.match_type in ("exact", "normalized")
-                and q.section_id.startswith(filing.accession + ":")]
+    by what the new filing contains, and the card must cite the filing it names. A quote
+    under MIN_QUOTE_CHARS does not count as verified, and it sends the card to review."""
+    found = [q for q in vq if q.match_type in ("exact", "normalized")]
+    verified = [q for q in found if q.section_id.startswith(filing.accession + ":")
+                and len(q.text.strip()) >= MIN_QUOTE_CHARS]
     final = "UNCERTAIN" if a.verdict in MOVES and not verified else a.verdict
 
     old = current_status(conn, pillar_uid, run_id)
@@ -73,6 +78,8 @@ def apply_assessment(conn, pillar_uid: str, a: Assessment, vq: list[VerifiedQuot
         reasons.append("UNCERTAIN twice in a row")
     if any(q.match_type == "none" for q in vq):
         reasons.append("a quote failed verification")
+    if any(len(q.text.strip()) < MIN_QUOTE_CHARS for q in found):
+        reasons.append("a quote is too short to count as evidence")
     if parse_quality == "fallback" and filing.form.split("/")[0] in ("10-K", "10-Q"):
         reasons.append(f"{filing.form} fell back to chunk parsing")
     needs_review = bool(reasons)
