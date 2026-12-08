@@ -108,11 +108,19 @@ Two separate AIs appear in the evaluation. Keystone, the agent described above, 
 | Sees the other's answers? | No | No, never sees Keystone's ratings |
 | Its answer for one check | Its rating at the end of the quarter | The majority vote of the three judges |
 
+The three personas:
+
+- Short seller: skeptical; looks hard for signs that the pillar is failing, but only calls it failing when the excerpts show it.
+- Portfolio manager who owns the stock: asks whether each pillar still holds after this quarter.
+- Forensic accountant: reads the reported numbers closely (definitions, one-off items, non-GAAP adjustments) and checks whether the figures really show what is claimed.
+
 The judges said on track 39 times, to review 24 times, invalidated 15 times and no news 2 times, and at least 2 of the 3 agreed on every check. These 80 answers are the answer key: every figure below counts how often Keystone agreed with the judges. No person checked their votes. A different model and hidden company names keep the judges apart from Keystone, but not fully: both are Claude models and may make the same mistakes, and the pillars and keywords that picked the judges' excerpts came from Keystone's decompose step. How the judges work is in "Deviations from the spec" below and in `docs/jury_spec.md`.
 
 ### Results
 
 ![Bar chart: number of checks the AI judges and Keystone gave each status](img/results_by_status.svg)
+
+The chart counts how many of the 80 checks each side gave each status. Each side left 2 checks without a status: the judges found no new evidence, and Keystone answered uncertain. It is drawn from `reports/v1/metrics.json` by `python -m scripts.make_results_chart`.
 
 | Measure (run v1) | Keystone |
 |---|---|
@@ -141,11 +149,11 @@ The source theses are third-party write-ups and are not in the repo (`data/priva
 
 ### Examples: what worked and what didn't
 
-Real cases from run v1. Each quote was found word for word in the filing named; the Fortrea one is shortened here. More, with filing numbers, are in `reports/v1/results.md`.
+Three real cases from run v1. The input is a pillar and a filing. The output is Keystone's status and the sentence it quoted. A disagreement here means the AI judges gave a different status; no human analyst reviewed these cases.
 
-- Success. Etsy, second quarter after the thesis: the agent called INVALIDATED on "Consolidated GMS was $2.9 billion, down 2.1% year-over-year" from the earnings release, and the judges agreed. GMS is the value of goods sold on the marketplace.
-- Failure, over-call. Fortrea, first quarter: the agent called INVALIDATED on a bare table row ("Selling, general and administrative expenses ... | 78.9 | 70.7 | 237.7 | 216.5"). The judges said TO_REVIEW. The row shows costs rising but gives no growth rate or margin, the pattern behind four of the nine over-calls.
-- Failure, miss. GoDaddy, fourth quarter: the agent called ON_TRACK because the company raised its revenue forecast ("representing year-over-year growth of 7% at the midpoint"). The judges said TO_REVIEW, because the raised forecast still falls short of the growth target the pillar sets.
+- Match, Etsy. The pillar says Etsy's sales re-accelerate, and that it is proved wrong if GMS (the value of goods sold on the marketplace) declines year over year. In the earnings release filed on 31 July 2024, Keystone rated the pillar invalidated and quoted "Consolidated GMS was $2.9 billion, down 2.1% year-over-year and down 1.9% on a currency-neutral basis." The judges also said invalidated.
+- Extra flag, Fortrea. The pillar says management's cost program drives the margin improvement, and that it is proved wrong if SG&A (overhead) or direct costs rise as a share of revenue. In the earnings release filed on 13 November 2023, the first after the spin-off, Keystone rated the pillar invalidated and quoted a table row: "Selling, general and administrative expenses, exclusive of depreciation and amortization | 78.9 | 70.7 | 237.7 | 216.5". The judges said to review. The row shows overhead rising from $70.7 million to $78.9 million but states no share of revenue; Keystone worked the share out itself (about 9.3% to 10.2%). Four of the 9 extra flags rest on a bare table row like this one.
+- Miss, GoDaddy. The pillar says revenue growth re-accelerates toward the company's 10% target, and that it is proved wrong if growth stays well below 10%. In the earnings release filed on 1 August 2024, Keystone moved the pillar from to review back to on track and quoted "GoDaddy raised its revenue expectations to a range of $4.525 billion to $4.565 billion, representing year-over-year growth of 7% at the midpoint." The judges said to review, because 7% is higher than before but still short of 10%. Keystone judged the direction of the change and ignored the distance to the target.
 - A worked example from public files only: `reports/demo/demo.md` runs our own Costco thesis through every step, from the proposed pillars to the three alert cards, with notes on each card.
 
 ### What went wrong and what we would change
@@ -157,6 +165,45 @@ The full diagnosis is in `reports/v1/results.md`. In short:
 - It re-rates repeated evidence, such as a 10-Q restating the earnings release, which costs a second call and can move a status twice.
 
 What we would change first: make INVALIDATED require the comparison that the pillar's "what would prove it wrong" note asks for (a growth rate or margin, not a bare table row); tell the assessor that falling short of the target is TO_REVIEW; skip sections that repeat evidence already assessed; label at least one thesis by hand to measure the judges; rerun the eval to measure the self-check (about $24); and try Sonnet for assessment, since Opus is 99% of the cost. The self-check prompt already applies the first rule: a decline alone, or a table row with no growth rate, margin or share, is at most to review. This is untested, and it may wrongly downgrade correct "invalidated" calls on pillars whose "prove it wrong" test is itself a decline, for example a renewal rate falling below the prior quarter's.
+
+## Analyst feedback loop
+
+Keystone drafts and the analyst decides. Every decision the analyst records is kept, because it is the data Keystone needs to get better at one firm's coverage.
+
+In the demo page the analyst can record three things:
+
+- A ruling on each card: agree or disagree, with a one-line reason. A disagreement also says what the status should be.
+- Comments, from the analyst or the portfolio manager (PM).
+- A missed finding, which is something in a filing that Keystone did not flag, such as a footnote that invalidates a pillar. The analyst picks the position and the pillar, pastes the quote and where it is, chooses a status and adds a comment.
+
+The demo saves all of this in the browser, and the "Feedback log" button downloads it as one JSON file. Each entry is one event. A ruling looks like this (shortened here to one of its three quotes):
+
+```json
+{
+  "type": "ruling",
+  "at": "2026-12-08T22:43:12.173Z",
+  "role": "analyst",
+  "position": "FTRE",
+  "pillar": "P2",
+  "filings": [{"form": "8-K", "date": "2023-11-13", "accession": "0001965040-23-000039"}],
+  "previous_status": "ON_TRACK",
+  "keystone_status": "INVALIDATED",
+  "ruling": "disagree",
+  "analyst_status": "TO_REVIEW",
+  "reason": "First report after the spin-off, with one-time standalone costs. One quarter does not show the cost program failing.",
+  "quotes": ["Selling, general and administrative expenses, exclusive of depreciation and amortization | 78.9 | 70.7 | 237.7 | 216.5"]
+}
+```
+
+The other two entry types are `comment` (who wrote it and the text) and `missed_finding` (the status the analyst chose, the quote and the comment). A full sample is in [`docs/examples/feedback_log.example.json`](examples/feedback_log.example.json). We typed its entries into the demo ourselves to show the format: the filings and quotes are real, and the opinions do not come from a real analyst. The Streamlit app stores agree, disagree and comments in its database (`alerts.analyst_feedback` and the `alert_notes` table). Missed findings and the JSON download exist only in the demo.
+
+How the log would improve Keystone, in three steps. Only the first is built.
+
+1. Built: recall. Before Keystone assesses a pillar, the app adds the analyst's three most recent rulings on that pillar, with their comments, to the prompt. Keystone is told to use them to calibrate how this analyst reads the pillar, and it still needs a quote from the filing for every rating. No model is retrained.
+2. Not built: measurement. Each ruling is a human label on one check, which the evaluation lacks today. The agree rate (the share of cards the analyst agreed with) would replace agreement with the AI judges.
+3. Not built: training. A disagreement, with the corrected status and the reason, shows where Keystone draws the line between to review and invalidated differently from the analyst. A missed finding shows a passage Keystone should have picked up. With enough of them, a firm could rewrite the prompts, add worked examples to them, or fine-tune a model on its own log.
+
+This is where a moat could come from, and it is a hypothesis we have not tested. A generalist model reads a filing the same way for every fund. The log records how one firm reads it: which pillars it holds, where it draws the line, and what it treats as noise. A Keystone tuned on that log would fit that firm's coverage and reasoning, and the log grows every time an analyst rules on a card. An illustration, which did not occur in run v1: Keystone flags a CEO departure as invalidating a pillar that depends on the CEO, and the analyst disagrees because the successor is stronger. That reason, recorded once, is what the next assessment of the pillar would see.
 
 ## Impact, deployment and adoption
 
@@ -190,7 +237,7 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 - The analyst keeps the decision. Nothing is monitored until the analyst approves the pillars, and every alert asks the analyst to agree or disagree.
 - Start in shadow mode: one or two analysts at a target firm, each tracking about ten positions, for one quarter, alongside the existing quarterly thesis review. Compare what the agent flagged with what the review found.
 - Measure adoption with the agree rate on alerts, alerts per position per week, and how much earlier than the review an invalidation was flagged. Expand only when the agree rate clears a bar the team sets in advance.
-- Every agree, disagree and comment is stored. The agree rate measures how often the analyst accepts Keystone's rating, disagreements show where the prompts need sharpening, and past rulings already flow into the assess prompt. These are also the human labels the eval lacks today, and they would replace the AI judges. The README section "Analyst feedback loop" describes the log and how it would be used to retrain Keystone.
+- Every agree, disagree and comment is stored. The agree rate measures how often the analyst accepts Keystone's rating, disagreements show where the prompts need sharpening, and past rulings already flow into the assess prompt. These are also the human labels the eval lacks today, and they would replace the AI judges. The section "Analyst feedback loop" above describes the log and how it would be used to retrain Keystone.
 
 ### Risks
 
@@ -215,6 +262,15 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 - No yearly renewal yet. A thesis is monitored until it is replaced, and there is no step at the 12-month mark to keep, rewrite or retire each pillar with the year's history attached. Adding one needs versioned pillars and a renewal date for each thesis.
 - Not investment advice. The analyst makes every decision.
 
+## Next steps
+
+1. Run a pilot with one or two analysts at a target firm, each tracking about 10 positions, alongside their usual thesis review.
+2. Measure two things in the pilot. The agree rate is the share of alert cards the analyst agrees with. The lead time is how much earlier Keystone flags a change than the analyst's own review would have.
+3. Use the feedback log from the pilot to retrain Keystone: first the prompts and their worked examples, then a model fine-tuned on the firm's rulings.
+4. Replace the AI judges with human analyst judges. The pilot's rulings become the answer key, starting with at least one thesis labeled by hand.
+
+The smaller open items, such as the over-called invalidated ratings and the untested self-check, are in [`docs/open-questions.md`](open-questions.md).
+
 ## Running it
 
 ### Setup
@@ -230,7 +286,7 @@ cp .env.example .env    # set ANTHROPIC_API_KEY and SEC_USER_AGENT
 
 The SEC asks for a User-Agent with a name and contact email, for example `SEC_USER_AGENT="ThesisMonitor MIT-Sloan you@example.edu"`. The client stays under 5 requests per second and caches every download under `data/cache/`.
 
-Models default to `claude-opus-5-5` for decompose and assess and `claude-haiku-5-5` for routing. Override them with `MODEL_STRONG` and `MODEL_FAST` in `.env`.
+Models default to `claude-opus-5-5` for decompose and assess and `claude-haiku-5-5` for routing. Override them with `MODEL_STRONG` and `MODEL_FAST` in `.env`. `DB_PATH` moves the database file. The app and the command line share run id `app`, so either one resumes the other.
 
 ### Try it from a fresh clone (public files only)
 
@@ -248,7 +304,7 @@ streamlit run app/streamlit_app.py
 
 To spend cents instead of dollars, set `MODEL_STRONG=claude-haiku-5-5` in `.env` first. To spend nothing, read the committed `reports/demo/demo.md`. Rerunning `run_demo` overwrites that file.
 
-`docs/demo/keystone.html` is a clickable interface built from our runs (the Costco demo and the five eval theses). Open it in any browser; no install. It has two tabs, Inbox and Positions, and a 7-step tutorial, and it labels the statuses On track, To review and Invalidated. The inbox lists the rating changes from those runs; the review requests from before the self-check are left out. In it the analyst can agree or disagree with each card (a disagreement asks for the corrected status), comment, switch to the PM view to reply, hide or show the filings that changed nothing, open each filing on SEC EDGAR and flag a missed finding (the quote, where it is, a status and a comment). Either ruling can carry a one-line reason. All of this is kept in the browser, and the "Feedback log" button downloads it as one JSON file (format and sample: README, "Analyst feedback loop", and `docs/examples/feedback_log.example.json`). An "Ask Keystone" bubble answers questions about the book from the replayed data, with sources and buttons that open the right card; it uses simple rules, not a model call. Each quote has a source preview, a window with the filing text around the quote and the quote highlighted, built by `thesis_monitor/preview.py` when the page is rebuilt from the database. Each position page also lists what changed in the risk factors of every 10-K and 10-Q against the latest earlier 10-K or 10-Q, compared sentence by sentence (`thesis_monitor/compare.py`, a plain text comparison with no model call), and the other notable items in each filing, filled in by `scripts/backfill_notable.py` under their own run (`notable-v1`) so the eval runs stay unchanged. The page is generated: `python -m scripts.build_demo_html` fills `docs/demo/keystone.template.html` with data from the database, so edit the template and rebuild, never the page itself. The rebuild needs our private eval data.
+`docs/demo/keystone.html` is a clickable interface built from our runs (the Costco demo and the five eval theses). Open it in any browser; no install. It has two tabs, Inbox and Positions, and a 7-step tutorial, and it labels the statuses On track, To review and Invalidated. The inbox lists the rating changes from those runs; the review requests from before the self-check are left out. In it the analyst can agree or disagree with each card (a disagreement asks for the corrected status), comment, switch to the PM view to reply, hide or show the filings that changed nothing, open each filing on SEC EDGAR and flag a missed finding (the quote, where it is, a status and a comment). Either ruling can carry a one-line reason. All of this is kept in the browser, and the "Feedback log" button downloads it as one JSON file (format and sample: "Analyst feedback loop" above, and `docs/examples/feedback_log.example.json`). An "Ask Keystone" bubble answers questions about the book from the replayed data, with sources and buttons that open the right card; it uses simple rules, not a model call. Each quote has a source preview, a window with the filing text around the quote and the quote highlighted, built by `thesis_monitor/preview.py` when the page is rebuilt from the database. Each position page also lists what changed in the risk factors of every 10-K and 10-Q against the latest earlier 10-K or 10-Q, compared sentence by sentence (`thesis_monitor/compare.py`, a plain text comparison with no model call), and the other notable items in each filing, filled in by `scripts/backfill_notable.py` under their own run (`notable-v1`) so the eval runs stay unchanged. The page is generated: `python -m scripts.build_demo_html` fills `docs/demo/keystone.template.html` with data from the database, so edit the template and rebuild, never the page itself. The rebuild needs our private eval data.
 
 The app has four pages: add a position, approve pillars, positions (status cards and timeline), and alerts (agree or disagree, comments tagged analyst or PM with a logged decision, stored in the `alert_notes` table, and a source preview under each quote that shows the filing text around it with the quote highlighted). The positions page also shows the risk-factor changes for a chosen 10-K or 10-Q, and other notable items. Other notable items are changes in a filing that touch no pillar, such as a new CEO, a new lawsuit or a new risk factor. They come from one extra call to the fast model per filing (`thesis_monitor/notable.py`), are kept only when their quote is found in the filing, and are off unless `NOTABLE_ITEMS=1` is set in `.env`, so existing runs and the evaluation cost the same. `docs/examples/demo_thesis.md` is a Costco thesis we wrote for testing.
 

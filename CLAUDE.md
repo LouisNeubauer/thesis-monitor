@@ -15,6 +15,7 @@ workstream, describe it in the pull request.
 - Adding a package means adding it to requirements.txt in the same commit.
 - Python beginner on the team: keep code simple, comment intent.
 - Escape filing or model text with html.escape() before any unsafe_allow_html.
+- README.md is a one-page summary (about 560 words; it prints on one US Letter page at 10pt). Put anything longer in docs/details.md.
 - docs/demo/keystone.html is generated. Edit docs/demo/keystone.template.html, then run `python -m scripts.build_demo_html`.
 - Statuses are ON_TRACK, TO_REVIEW and INVALIDATED in code and "on track", "to review" and "invalidated" in text. Say "pillar", not "reason to own the stock".
 
