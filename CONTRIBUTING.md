@@ -1,6 +1,6 @@
 # Contributing to Keystone
 
-Keystone is complete as a course prototype (MIT 15.071, Fall 2026). Everything the README describes as working is built and tested offline, and every pull request runs those tests on GitHub. The deployment pieces in `docs/details.md` (a daily EDGAR check, a shared database, a link to a research platform) are not built. The notable items have not been run on real filings yet, and the self-check has not been evaluated. This file says how the code is organised, how to check a change, and how to get it merged. The README says what Keystone does; `docs/details.md` has the full write-up.
+Keystone is complete as a course prototype (MIT 15.071, Fall 2026). Everything the README describes as working is built and tested offline, and every pull request runs those tests on GitHub. The deployment pieces in `docs/details.md` (a daily EDGAR check, a shared database, a link to a research platform) are not built. The notable items have been run once, on the six demo positions, and the self-check has not been evaluated. This file says how the code is organised, how to check a change, and how to get it merged. The README says what Keystone does; `docs/details.md` has the full write-up.
 
 ## Setup
 
@@ -33,7 +33,8 @@ The tests and checks below need no API key and no `.env`.
 | `app/streamlit_app.py` | The analyst's app | B |
 | `eval/`, `scripts/ingest.py`, `scripts/label_jury.py`, `scripts/make_results_chart.py` | Evaluation, data loading and the README chart | A |
 | `scripts/run_demo.py`, `scripts/decompose_all.py` | End-to-end demo and batch decompose | B |
-| `scripts/build_demo_html.py`, `docs/demo/` | The clickable demo page and its template | B |
+| `scripts/build_demo_html.py`, `docs/demo/` | The clickable demo page and its template. The page is generated: edit the template, then rebuild | B |
+| `scripts/backfill_notable.py` | Fills in the notable items for the demo positions without rerunning the monitor | B |
 | `scripts/check_*.py`, `scripts/smoke_*.py`, `tests/` | Offline checks, live smoke tests, unit tests | both |
 | `thesis_monitor/schemas.py`, `db.py`, `requirements.txt` | Shared types, database schema, packages | shared |
 
@@ -83,6 +84,6 @@ Where the project stands is in `docs/open-questions.md` (decisions so far, and t
 - Keystone over-calls INVALIDATED (9 of its 24 INVALIDATED calls in run v1). The fix we would try first is in `docs/details.md`, "What went wrong and what we would change".
 - The self-check came after run v1 and has not been evaluated. Rerunning the evaluation (`python -m eval.run_eval --split test --run-name v2 --budget 30`, about $24) would measure it.
 - The answer key comes from an AI jury. Labeling at least one thesis by hand would show how far to trust it.
-- Other notable items (`NOTABLE_ITEMS=1`) are built and tested offline but have not been run on real filings.
+- Other notable items (`NOTABLE_ITEMS=1`) have been run once, on the six demo positions (`scripts/backfill_notable.py`). They repeat an open issue in every filing that mentions it; grouping repeats is the next step.
 - About a quarter of the reworded pairs in the risk-factor comparison are tiny edits (a comma, "European Union" to "E.U."). Hiding pairs above about 0.97 word similarity would remove them; it needs a demo rebuild.
-- No yearly thesis renewal. The demo shows a design for it, marked as not built.
+- No yearly thesis renewal.
