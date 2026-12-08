@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory() as d:
     with (out / "per_item.csv").open() as f:
         assert sum(1 for _ in csv.DictReader(f)) == n_labels
     text = (out / "results.md").read_text()
-    assert "| Agreement, raw labels | n/a |" in text and "## Per thesis" in text
+    assert "| Checks where the tool gave the judges' answer | n/a |" in text and "## Per thesis" in text
     assert set(m["per_thesis"]) == test_ids and m["examples"] == []
 
     # 5. A $0 agent run finishes no thesis, so nothing is scored, for agent and baseline alike,

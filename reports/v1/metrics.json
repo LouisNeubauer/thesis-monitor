@@ -104,42 +104,42 @@
   "examples": [
     {
       "filing": "8-K filed 2024-05-01 (0001370637-24-000028)",
-      "kind": "Caught: jury BROKEN, agent BROKEN",
+      "kind": "Caught: judges BROKEN, Keystone BROKEN",
       "quarter": "Q1",
       "quote": "The year-over-year decline in consolidated Q2 24 GMS is expected to be similar to actual Q1 24 performance - with the downside being a mid-single-digit decline and the upside being the top end of a low single-digit decline.",
       "thesis_id": "etsy_2024"
     },
     {
       "filing": "8-K filed 2024-07-31 (0001370637-24-000041)",
-      "kind": "Caught: jury BROKEN, agent BROKEN",
+      "kind": "Caught: judges BROKEN, Keystone BROKEN",
       "quarter": "Q2",
       "quote": "Consolidated GMS was $2.9 billion, down 2.1% year-over-year and down 1.9% on a currency-neutral basis.",
       "thesis_id": "etsy_2024"
     },
     {
       "filing": "8-K filed 2023-11-13 (0001965040-23-000039)",
-      "kind": "Over-called: jury WEAKENING, agent BROKEN",
+      "kind": "Over-called: judges WEAKENING, Keystone BROKEN",
       "quarter": "Q1",
       "quote": "Selling, general and administrative expenses, exclusive of depreciation and amortization | 78.9 | 70.7 | 237.7 | 216.5",
       "thesis_id": "ftre_2023"
     },
     {
       "filing": "8-K filed 2024-05-24 (0001965040-24-000039)",
-      "kind": "Over-called: jury WEAKENING, agent BROKEN",
+      "kind": "Over-called: judges WEAKENING, Keystone BROKEN",
       "quarter": "Q3",
       "quote": "Sustained focus on cost structure and margin expansion: \u2022 ~50% of TSAs1 exited at end of Q1 2024 \u2022 Executing against SG&A reduction roadmap",
       "thesis_id": "ftre_2023"
     },
     {
       "filing": "8-K filed 2024-01-08 (0001965040-24-000002)",
-      "kind": "Missed: jury WEAKENING, agent INTACT",
+      "kind": "Missed: judges WEAKENING, Keystone INTACT",
       "quarter": "Q1",
       "quote": "Fortrea also made progress in winning new business, delivering a book-to-bill ratio that exceeded 1.2x for the fourth quarter of 2023 and achieving its intended target of more than 1.2x for its first six months as an independent organization.",
       "thesis_id": "ftre_2023"
     },
     {
       "filing": "8-K filed 2024-08-01 (0001609711-24-000132)",
-      "kind": "Missed: jury WEAKENING, agent INTACT",
+      "kind": "Missed: judges WEAKENING, Keystone INTACT",
       "quarter": "Q4",
       "quote": "For the full year ending December 31, 2024, GoDaddy raised its revenue expectations to a range of $4.525 billion to $4.565 billion, representing year-over-year growth of 7% at the midpoint.",
       "thesis_id": "gddy_2023"
@@ -180,7 +180,7 @@
       "WEAKENING": 24
     }
   },
-  "labels": "AI jury (labels_final.csv), no human check",
+  "labels": "AI judges, labels_final.csv, no human check",
   "models": [
     "claude-haiku-5-5",
     "claude-opus-5-5"
