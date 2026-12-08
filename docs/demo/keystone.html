@@ -591,7 +591,7 @@ textarea.inp{resize:vertical}
 <p class="sub">How often Keystone reached the same answer as a panel of AI judges, next to a keyword rule that serves as a naive floor.</p>
 <div class="two">
 <div class="panel pad"><div class="label" style="color: var(--accent)">Keystone</div><p style="margin: 6px 0 0; font-size: 15px">Reads each new filing, works out which pillars it touches, and decides whether each one still holds, quoting the sentences that show it.</p></div>
-<div class="panel pad"><div class="label">Keyword rule (naive floor)</div><p style="margin: 6px 0 0; font-size: 15px">Fires whenever a filing mentions a word picked for a pillar, such as "renewal rate". It doesn't judge whether the news is good, bad or irrelevant.</p></div>
+<div class="panel pad"><div class="label">Keyword rule (naive floor)</div><p style="margin: 6px 0 0; font-size: 15px">Searches each filing for words picked for a pillar, such as "renewal rate", and counts how often one appears within 30 words of a negative word such as "decline" or "lower": never means on track, once or twice weakening, three times or more broken. It doesn't read the sentence, so "sales rose despite lower gas prices" counts as bad news.</p></div>
 </div>
 <section class="panel pad">
 <h2 class="h2" style="font-size: 20px">How we tested them</h2>
