@@ -57,20 +57,51 @@ python -m thesis_monitor.monitor --thesis <thesis_id> --until 2024-03-15     # s
 
 ## Results (run v1)
 
-We replayed a year of filings for 5 companies and compared the agent with an answer key from three Claude Sonnet judges on 80 pillar-quarters (company names masked, excerpts only, no human check).
+### What we tested
 
-| | Agent | Keyword rule | Always INTACT |
+We replayed one year of real filings for 5 companies (GoDaddy, News Corp, Fortrea, Etsy and PENN Entertainment), one filing at a time in date order, as if live. Each company had 4 pillars, and each pillar was checked at the end of each of the 4 quarters: 5 × 4 × 4 = 80 checks. Each check asks one question: given that quarter's filings, is the pillar on track (INTACT in the code), weakening or broken?
+
+### Two different AIs: Keystone and the judges
+
+Two separate AIs appear in this test. Keystone is the system being tested. The judges are a separate AI used only to write the answer key, since there is no official right answer to grade against; they are not part of Keystone.
+
+| | Keystone (being tested) | The judges (write the answer key) |
+|---|---|---|
+| AI model | Claude Opus 5.5 rates the pillars; Claude Haiku 5.5 picks the sections to read | Claude Sonnet 5.5, three copies prompted as a short seller, a portfolio manager and a forensic accountant |
+| What it reads | Each filing as it arrives, and it can search earlier filings | About 3,000 words of excerpts from one quarter's filings, with company names hidden |
+| Sees the other's answers? | No | No, never sees Keystone's ratings |
+| Its answer for one check | Its rating at the end of the quarter | The majority vote of the three judges |
+
+The judges said on track 39 times, weakening 24 times, broken 15 times, and no news 2 times. These 80 answers are the answer key; every score below means "how often a tool agreed with the judges". No person checked their votes. A different model and hidden company names keep the judges apart from Keystone, but not fully: both are Claude models and may make the same mistakes, and the pillars and keywords that picked the judges' excerpts came from Keystone's first step.
+
+### What Keystone is compared with
+
+- The keyword rule is a simple tool with no AI, like a news alert. For each pillar we pick a few words in advance (for a pillar about store sales, "comparable sales"). The rule counts how often one of those words appears within 30 words of a negative word such as "decline" or "loss": never means on track, once or twice means weakening, three or more times means broken. It does not understand meaning, so "comparable sales rose 6%, despite lower gas prices" counts as bad news.
+- "Always on track" is a tool that ignores the filings and answers on track every time. Because the judges said on track in 39 of the 80 checks, this lazy tool is right 49% of the time for doing no work. A useful tool has to beat 49%.
+
+| | Keystone | Keyword rule | Always "on track" |
 |---|---|---|---|
-| Agreement with the answer key | 72% (kappa 0.58) | 29% (0.01) | 49% (0) |
-| BROKEN caught, of 15 | 15 | 8 | 0 |
-| BROKEN calls the judges agreed with | 15 of 24 | 8 of 49 | n/a |
+| Checks where the tool gave the judges' answer (out of 80) | 58 (72%) | 23 (29%) | 39 (49%) |
+| Broken pillars caught (out of the 15 the judges called broken) | 15 | 8 | 0 |
+| Times the tool said "broken" | 24 | 49 | 0 |
+| ...of which the judges also said broken | 15 | 8 | 0 |
+| Kappa: agreement beyond luck (0 = chance, 1 = perfect) | 0.58 | 0.01 | 0 |
 
-All 432 quotes were found word for word in their filings. Cost: $4.27 per company per year on Opus. Run v1 predates the self-check, which has not been evaluated. Report and diagnosis: [`reports/v1/results.md`](reports/v1/results.md).
+### How to read the table
+
+- Keystone matched the judges 72% of the time, well above the free 49%. The keyword rule (29%) does worse than doing nothing, because it raises many false alarms.
+- Kappa removes the agreement a tool would get by luck, given how often each answer appears. Keystone's 0.58 is moderate agreement and the keyword rule's 0.01 is chance level. Always "on track" scores 0 because its 49% comes only from on track being the most common answer.
+- Keystone caught all 15 broken pillars, but its main weakness is false alarms: of its 24 "broken" calls, the judges rated 9 as weakening (7) or on track (2).
+- All 432 quotes Keystone gave were found word for word in the filings. This proves the evidence it quotes is real, not that its rating is right.
+- It sent 59 alert cards in the year, about one a month per company, against 317 if every filing raised an alert. 25 of the 59 asked the analyst to double-check a weak rating, which Keystone now does itself.
+- It cost $4.27 per company per year on Opus, about $130 a year for 30 companies.
+
+This run predates the self-check, which has not been evaluated yet. Full report and diagnosis: [`reports/v1/results.md`](reports/v1/results.md).
 
 ## Limitations
 
-- The answer key is an AI jury with no human check, and both the agent and the jury are Claude models.
-- The agent over-calls BROKEN (9 of 24), and 19 of its 27 status changes disagreed with the jury.
+- The answer key comes from AI judges, not people, so 72% means "agrees with the AI judges", not "right 72% of the time". 80 checks on 5 companies is a small test.
+- Keystone changes ratings too often. Counting each pillar once per quarter, it changed a rating 27 times, and the judges disagreed with 19 of those changes.
 - Some outcomes produce no card: a rating the self-check holds or downgrades, and a 10-K/10-Q that could not be parsed (the run prints a warning). The app does not list them yet.
 - Filings only, no news or prices. Models may know later outcomes; point-in-time reads reduce this but cannot rule it out.
 - Not investment advice. Full list, risks and deployment needs: [`docs/details.md`](docs/details.md). MIT License ([`LICENSE`](LICENSE)).
