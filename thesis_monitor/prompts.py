@@ -131,3 +131,22 @@ def render_prior_block(prior: list[dict]) -> str:
         lines.append(f"- {p['as_of']} {p['form'] or 'filing'}: {p['verdict']}. {p['rationale']}"
                      + (f" Quotes: {quotes}" if quotes else ""))
     return "\n".join(lines)
+
+
+# Added after the user prompt only when the analyst has ruled on earlier cards for this pillar,
+# so runs without feedback (the eval) send exactly the prompt above.
+ANALYST_RULINGS = """
+
+The analyst's rulings on your earlier cards for this pillar (most recent first).
+Use them to calibrate how this analyst reads the pillar's tests. They are not
+evidence about the company: every verdict still needs quotes from the documents.
+{rulings_block}"""
+
+
+def render_rulings_block(rulings: list[dict]) -> str:
+    """state.analyst_rulings output -> the ANALYST_RULINGS addition, or '' when there are none."""
+    if not rulings:
+        return ""
+    lines = [f"- {r['as_of']}: you called {r['call']}; the analyst {r['feedback']}d."
+             + (f" Comment: {r['comment']}" if r["comment"] else "") for r in rulings]
+    return ANALYST_RULINGS.format(rulings_block="\n".join(lines))

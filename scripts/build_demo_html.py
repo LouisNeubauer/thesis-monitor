@@ -12,7 +12,7 @@ import sqlite3
 from pathlib import Path
 
 from eval.dataset import quarter_bounds, quarter_of, window_end_for
-from thesis_monitor import retrieval
+from thesis_monitor import preview, retrieval
 from thesis_monitor.config import REPO_ROOT
 
 DB = REPO_ROOT / "data" / "thesis_monitor.db"
@@ -62,14 +62,16 @@ def export() -> list[dict]:
                              " ORDER BY a.as_of, a.created_at", (run, tid)):
             asm = con.execute("SELECT * FROM assessments WHERE run_id = ? AND pillar_uid = ? AND accession = ? ORDER BY created_at DESC",
                               (run, a["pillar_uid"], a["accession"])).fetchone()
-            q = con.execute("SELECT q.text, q.paragraph_no, s.title FROM evidence_quotes q LEFT JOIN sections s ON s.section_id = q.section_id"
+            q = con.execute("SELECT q.text, q.section_id, q.paragraph_no, s.title FROM evidence_quotes q LEFT JOIN sections s ON s.section_id = q.section_id"
                             " WHERE q.assessment_id = ? AND q.match_type != 'none' ORDER BY q.rowid", (asm["assessment_id"],)).fetchall()
             m = CARD.match(a["card_line"] or "")
             loc = m.group(1) if m else (f"{q[0]['title']}, para {q[0]['paragraph_no']}" if q and q[0]["title"] else "")
             act = (a["card_line"] or "").split("Suggested action: ")[-1].rstrip(".")
             alerts.append({"key": a["alert_id"][:10], "pillar": a["pillar_uid"].split(":")[1], "from": a["old_status"], "to": a["new_status"],
                            "kind": a["kind"], "review": bool(a["needs_review"]), "date": a["as_of"], "form": forms.get(a["accession"], ""),
-                           "loc": loc, "accession": a["accession"], "quotes": [r["text"] for r in q][:3], "conf": asm["confidence"], "action": act,
+                           "loc": loc, "accession": a["accession"], "quotes": [r["text"] for r in q][:3],
+                           # source preview: the filing text around each quote, quote marked
+                           "previews": [preview.quote_preview(con, r["section_id"], r["text"], a["as_of"]) for r in q][:3], "conf": asm["confidence"], "action": act,
                            "reading": plain(asm["rationale"] or "")})
         n_assess = {r[0]: r[1] for r in con.execute("SELECT a.accession, COUNT(*) FROM assessments a JOIN pillars p ON p.pillar_uid = a.pillar_uid"
                                                      " WHERE a.run_id = ? AND p.thesis_id = ? GROUP BY a.accession", (run, tid))}

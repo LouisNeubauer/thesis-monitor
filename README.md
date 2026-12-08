@@ -29,6 +29,8 @@ To see what the analyst sees without installing anything, open [`docs/demo/keyst
 - see one card per pillar per day, naming both sources when an earnings 8-K and a 10-Q or 10-K arrive together, and saying so when they point different ways
 - open every filing on SEC EDGAR
 - add a finding Keystone missed, which is recorded like any other entry
+- ask the "Ask Keystone" bubble about a position, a pillar or what needs review, with sources and buttons that open the right card (in the demo it answers from the replayed data, without a model call)
+- preview the source of a quote: a small window shows the filing text around it with the quote highlighted (filled in when the page is built from the database)
 
 Comments, decisions and added findings are kept in the browser only. In deployment every entry would reach the fund's research management platform through its API.
 

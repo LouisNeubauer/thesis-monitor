@@ -3,7 +3,7 @@ model reads keyword-picked excerpts and may call read-only tools before it submi
 import re
 from pathlib import Path
 
-from thesis_monitor import config, llm, prompts, tools
+from thesis_monitor import config, llm, prompts, state, tools
 from thesis_monitor.route import count_keywords
 from thesis_monitor.schemas import Assessment, FilingRecord, Pillar, Section
 
@@ -114,6 +114,9 @@ def assess(conn, thesis_row, pillar: Pillar, current_status: str,
         form=filing.form, filing_date=filing.filing_date, accession=filing.accession,
         excerpts_block=build_excerpts(routed, pillar, config.EXCERPT_WORD_BUDGET),
     )
+    # Learning from feedback (Tool_Changes item 2): past agree/disagree rulings on this pillar.
+    user += prompts.render_rulings_block(
+        state.analyst_rulings(conn, f"{thesis_row['thesis_id']}:{pillar.pillar_id}", before=as_of))
     a, trace = llm.run_tool_loop(
         step="assess", model=config.MODEL_STRONG, system=prompts.ASSESS_SYSTEM.format(as_of=as_of),
         user=user, tools=specs, handlers=handlers, terminal_tool="submit_assessment",

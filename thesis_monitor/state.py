@@ -121,3 +121,52 @@ def _write(conn, assessment_id, alert_id, line, run_id, pillar_uid, a, vq, filin
             " kind, needs_review, reason, card_line) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (alert_id, run_id, pillar_uid, filing.accession, filing.filing_date, old, new,
              "status_change" if changed else "review", int(needs_review), json.dumps(reasons), line))
+
+
+# ---------- analyst and PM notes on alert cards (Tool_Changes items 1, 2 and 3) ----------
+# Kept in its own table so db.py's schema stays as the spec has it. Each row is one comment
+# on one alert card, tagged by role, with an optional logged decision.
+NOTE_ROLES = ("analyst", "pm")
+DECISIONS = ("add", "hold", "trim", "sell")
+
+
+def ensure_notes_table(conn) -> None:
+    conn.execute("CREATE TABLE IF NOT EXISTS alert_notes ("
+                 " note_id TEXT PRIMARY KEY, alert_id TEXT, role TEXT, text TEXT, decision TEXT,"
+                 " created_at TEXT DEFAULT CURRENT_TIMESTAMP)")
+
+
+def add_note(conn, alert_id: str, role: str, text: str, decision: str | None = None) -> None:
+    """Store one comment. Only the analyst logs a decision."""
+    assert role in NOTE_ROLES, role
+    if decision is not None:
+        assert role == "analyst" and decision in DECISIONS, (role, decision)
+    ensure_notes_table(conn)
+    with conn:
+        conn.execute("INSERT INTO alert_notes (note_id, alert_id, role, text, decision) VALUES (?, ?, ?, ?, ?)",
+                     (uuid.uuid4().hex, alert_id, role, text.strip(), decision))
+
+
+def notes_for(conn, alert_id: str) -> list:
+    ensure_notes_table(conn)
+    return conn.execute("SELECT * FROM alert_notes WHERE alert_id = ? ORDER BY created_at, rowid",
+                        (alert_id,)).fetchall()
+
+
+def analyst_rulings(conn, pillar_uid: str, before: str, n: int = 3) -> list[dict]:
+    """The analyst's past agree/disagree rulings on cards for this pillar, newest first.
+    Only cards dated before `before`, so a replay never sees a ruling from the future.
+    Any run counts: a ruling is about the analyst's judgment, not one run's state."""
+    ensure_notes_table(conn)
+    rows = conn.execute(
+        "SELECT alert_id, as_of, old_status, new_status, kind, analyst_feedback FROM alerts"
+        " WHERE pillar_uid = ? AND as_of < ? AND analyst_feedback IS NOT NULL"
+        " ORDER BY as_of DESC, created_at DESC LIMIT ?", (pillar_uid, before, n)).fetchall()
+    out = []
+    for r in rows:
+        notes = conn.execute("SELECT text FROM alert_notes WHERE alert_id = ? AND role = 'analyst' AND text != ''"
+                             " ORDER BY created_at, rowid", (r["alert_id"],)).fetchall()
+        out.append({"as_of": r["as_of"], "call": (f"{r['old_status']} to {r['new_status']}" if r["kind"] == "status_change"
+                                                  else f"review request at {r['new_status']}"),
+                    "feedback": r["analyst_feedback"], "comment": " ".join(x["text"] for x in notes)})
+    return out

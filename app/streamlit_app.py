@@ -16,7 +16,9 @@ THESES_DIR = Path(os.getenv("THESES_DIR", ROOT / "data" / "private" / "theses"))
 
 import streamlit as st  # noqa: E402
 
-from thesis_monitor import db, decompose, monitor, state  # noqa: E402
+import html  # noqa: E402
+
+from thesis_monitor import db, decompose, monitor, preview, state  # noqa: E402
 from thesis_monitor.schemas import Pillar  # noqa: E402
 
 RUN_ID = "app"  # app runs resume and accumulate; eval runs use their own run_id
@@ -208,7 +210,7 @@ def page_alerts():
                   else "review: " + "; ".join(json.loads(al["reason"] or "[]")))
         star = " *" if al["needs_review"] else ""
         fb = al["analyst_feedback"]
-        with st.expander(f"{al['as_of']} · {al['ticker']} · {pid} · {change}{star}" + (f" · {fb}" if fb else "")):
+        with st.expander(f"{al['as_of']}, {al['ticker']} {pid}: {change}{star}" + (f" ({fb})" if fb else "")):
             st.write(al["card_line"])
             a = conn.execute("SELECT * FROM assessments WHERE run_id = ? AND pillar_uid = ? AND accession = ?"
                              " ORDER BY rowid DESC LIMIT 1", (RUN_ID, al["pillar_uid"], al["accession"])).fetchone()
@@ -219,6 +221,15 @@ def page_alerts():
                                       (a["assessment_id"],)):
                     st.markdown(f"- [{q['section_id']}] \"{q['text']}\" ({q['match_type']}"
                                 + (f", para {q['paragraph_no']}" if q["paragraph_no"] is not None else "") + ")")
+                    # Source preview: the filing text around the quote, with the quote highlighted
+                    pv = preview.quote_preview(conn, q["section_id"], q["text"], al["as_of"])
+                    if pv and st.toggle("Source preview", key=f"pv_{q['quote_id']}"):
+                        st.caption(f"{pv['form']} filed {pv['filing_date']}, {pv['title']}")
+                        st.markdown(
+                            '<div style="max-height:260px;overflow:auto;padding:12px 14px;border:1px solid #E6E8ED;'
+                            'border-radius:12px;background:#FAFBFC;font-size:14px;line-height:1.55;white-space:pre-wrap">'
+                            f'{html.escape(pv["before"])}<mark style="background:#FFE58F;padding:1px 0">'
+                            f'{html.escape(pv["match"])}</mark>{html.escape(pv["after"])}</div>', unsafe_allow_html=True)
                 if a["tool_trace"]:
                     st.json(json.loads(a["tool_trace"]), expanded=False)
             c1, c2 = st.columns(2)
@@ -228,6 +239,20 @@ def page_alerts():
                         conn.execute("UPDATE alerts SET analyst_feedback = ? WHERE alert_id = ?",
                                      (label, al["alert_id"]))
                     st.rerun()
+            # Comments and decisions (Tool_Changes items 1 and 3), kept in state's alert_notes table
+            for n in state.notes_for(conn, al["alert_id"]):
+                st.markdown(f"**{'PM' if n['role'] == 'pm' else 'Analyst'}**, {n['created_at'][:10]}"
+                            + (f", decision: {n['decision']}" if n["decision"] else "") + (f". {n['text']}" if n["text"] else ""))
+            with st.form(f"note_{al['alert_id']}", clear_on_submit=True):
+                role = st.radio("Posting as", ["Analyst", "PM"], horizontal=True, key=f"role_{al['alert_id']}")
+                text = st.text_area("Comment", key=f"text_{al['alert_id']}", height=70)
+                decision = st.radio("Decision (analyst only)", ["none", *state.DECISIONS], horizontal=True,
+                                    key=f"dec_{al['alert_id']}")
+                if st.form_submit_button("Save to the record"):
+                    dec = decision if role == "Analyst" and decision != "none" else None
+                    if text.strip() or dec:
+                        state.add_note(conn, al["alert_id"], role.lower(), text, dec)
+                        st.rerun()
     st.caption("* needs review")
 
 
