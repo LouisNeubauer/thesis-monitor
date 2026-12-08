@@ -1,5 +1,5 @@
 """Headless check of app/streamlit_app.py with Streamlit's AppTest: add a position,
-approve/edit/reject pillars, run the monitor, give alert feedback. No API calls:
+approve/edit/reject pillars, run the monitor, give alert feedback and a comment. No API calls:
 decompose, route, assess and the Workstream A modules are faked.
 Run from the repo root:  .venv/bin/python -m scripts.check_app
 """
@@ -31,9 +31,10 @@ vars(_R).update(
     filings_for=lambda conn, cik, as_of, start=None: [f for f in FILINGS if f.filing_date <= as_of],
     sections_for_filing=lambda conn, acc: [SEC], get_section=lambda conn, sid, as_of: SEC,
     parse_quality_for=lambda conn, acc: "ok")
-sys.modules["thesis_monitor.verify"] = types.SimpleNamespace(verify_assessment=lambda conn, a: [
+import thesis_monitor.verify as _V  # noqa: E402  real module (the source preview uses it); fake only the check
+_V.verify_assessment = lambda conn, a: [
     VerifiedQuote(section_id=q.section_id, text=q.text, match_type="exact", char_offset=0, paragraph_no=2)
-    for q in a.quotes])
+    for q in a.quotes]
 
 from thesis_monitor import assess, db, decompose, route  # noqa: E402
 
@@ -112,4 +113,21 @@ with closing(db.connect()) as c:
     trace = c.execute("SELECT tool_trace FROM assessments LIMIT 1").fetchone()["tool_trace"]
 assert sorted(fb, key=lambda x: x or "") == [None, "agree"], fb
 assert json.loads(trace)[0]["tool"] == "search_sections"
+
+# 5. Alerts: a comment with a logged decision is stored with its role
+newest = at.expander[0]
+newest.text_area[0].input("Too early to call broken.")
+newest.radio[1].set_value("hold")
+newest.button[-1].click().run()  # "Save to the record"
+assert not at.exception, at.exception
+with closing(db.connect()) as c:
+    notes = [tuple(r) for r in c.execute("SELECT role, decision, text FROM alert_notes")]
+assert notes == [("analyst", "hold", "Too early to call broken.")], notes
+assert any("decision: hold" in m.value for m in at.markdown)
+
+# 6. Alerts: the source preview shows the filing text with the quote marked
+at.expander[0].toggle[0].set_value(True).run()
+assert not at.exception, at.exception
+assert any('Our <mark style="background:#FFE58F;padding:1px 0">renewal rate was 89.1%</mark>.' in m.value
+           for m in at.markdown), [m.value for m in at.markdown]
 print("CHECK PASSED")

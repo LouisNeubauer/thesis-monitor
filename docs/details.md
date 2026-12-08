@@ -2,21 +2,25 @@
 
 The long version of the README, with the design, prompts, evaluation details, deployment plan, deviations from the spec and every run and test command.
 
-Thesis surveillance for fundamental analysts: an agent that tracks whether an investment thesis still holds after the stock is bought.
+Keystone produces the first assessment of every new SEC filing against an investment thesis, so the analyst starts from a drafted judgment with its evidence and only has to check it.
 
 Keystone started under the working name Thesis Monitor, and the code still uses it: the repo is `thesis-monitor` and the Python package is `thesis_monitor`.
 
-An analyst pastes a thesis. The agent splits it into 3 to 5 beliefs that a filing can check, called pillars, and the analyst approves or edits them. Then, for each new SEC filing, the agent decides which pillars the filing touches, reads the relevant sections, and rates each pillar INTACT, WEAKENING or BROKEN. Every rating cites exact quotes from the filing, and the analyst is alerted only when a status changes or a rating needs a human look.
+An analyst pastes a thesis. The agent splits it into 3 to 5 beliefs that a filing can check, called pillars, and the analyst approves or edits them. Then, for each new SEC filing, the agent decides which pillars the filing touches, reads the relevant sections, and rates each pillar INTACT, WEAKENING or BROKEN. Every rating cites exact quotes from the filing. The analyst clicks through the critical updates (a status change, or a rating that needs a human look), agrees or disagrees, adds a few words and logs any decision. Every entry is kept in one format, so the fund's view of each thesis stays in one place.
 
 Course project, MIT 15.071 The AI Edge, Fall 2026. Built on public data only (SEC EDGAR).
 
 ## Result in short
 
-On 5 real theses replayed over 12 months, the agent agreed with our labels on 72% of pillar-quarters (58 of 80; a pillar-quarter is one pillar over one 3-month window), against 29% for a keyword rule. It flagged all 15 breaks in the labels, but 9 of its 24 BROKEN calls and 19 of its 27 status changes were not in the labels, so it over-alerts. The labels come from an AI jury of three Claude Sonnet judges and no person checked them, so these numbers show agreement with that jury, not accuracy. Full report: `reports/v1/results.md`. Worked example: `reports/demo/demo.md`.
+On 5 real theses replayed over 12 months, the agent agreed with our labels on 72% of pillar-quarters (58 of 80; a pillar-quarter is one pillar over one 3-month window), against 29% for a keyword rule we use as a naive floor. It flagged all 15 breaks in the labels, but 9 of its 24 BROKEN calls and 19 of its 27 status changes were not in the labels, so it over-alerts. The labels come from an AI jury of three Claude Sonnet judges and no person checked them, so these numbers show agreement with that jury, not accuracy. Full report: `reports/v1/results.md`. Worked example: `reports/demo/demo.md`.
 
 ## The problem
 
-A fund analyst covering 30 or more names can't re-read every filing against the original reasons for owning each stock. Theses drift: a pillar can break in a 10-Q and go unnoticed for months. Keyword alerts don't fix this, because they fire on every mention and leave the analyst to sort the noise. The monitor runs alongside the quarterly thesis review and points at the one sentence that matters.
+Assessing what each new filing means for the thesis is manual. For every filing the analyst finds the relevant passages, sets them against earlier filings, the model and past notes, and judges what they mean for each reason the fund owns the stock. A buy-side analyst covers 20 to 40 names (FieldSignal 2026), and in earnings season several of them report on the same day, when attention runs thinnest (Hirshleifer, Lim and Teoh 2009).
+
+The filings are long and growing: the median 10-K doubled to about 50,000 words between 1996 and 2013 (Dyer, Lang and Stice-Lawrence 2017). The qualitative read matters most. Changes in the wording of 10-Ks and 10-Qs, above all in the risk factors, predict future earnings and even bankruptcies, yet markets are slow to absorb them (Cohen, Malloy and Nguyen 2020). These studies measure market prices, not individual analysts, so we do not claim that analysts miss these changes. They show that the filing-to-filing read is the hardest and most valuable part of the work.
+
+What the analyst concludes then ends up in Word notes, emails, model comments or a research management platform, depending on the analyst and the day. Keystone drafts the assessment from the filing itself, against the analyst's own pillars, and records every entry in one format. The full pitch, with sources, is in the team's decisions file.
 
 ## What the agent does
 
@@ -29,11 +33,12 @@ A fund analyst covering 30 or more names can't re-read every filing against the 
 5. Assess. Rate each touched pillar INTACT, WEAKENING, BROKEN, NO_NEW_EVIDENCE or UNCERTAIN with 1 to 3 quotes, searching earlier filings when a comparison figure is missing (Opus, up to 4 tool calls).
 6. Verify. Check every quote against the filing text (code).
 7. Update and alert. Apply the status rules, raise an alert card on a change, and send risky ratings to a review queue (code).
-8. Review. The analyst reads the card and marks it agree or disagree.
+8. Review. The analyst reads the card, agrees or disagrees, adds a comment and logs any decision (add, hold, trim, sell). The PM can comment and reply, and each comment is tagged by role.
+9. Learn. When the analyst has ruled on earlier cards for a pillar, the assess prompt includes those rulings and comments, so the next assessment is calibrated to how this analyst reads the pillar. This is retrieval of past decisions, not fine-tuning.
 
 ### Knowledge, data, tools and external systems
 
-- Knowledge: the analyst's thesis, the approved pillars, and the agent's own earlier ratings for each pillar. The agent is told not to use anything it knows about the company beyond the documents it is given.
+- Knowledge: the analyst's thesis, the approved pillars, the agent's own earlier ratings for each pillar, and the analyst's past rulings on its cards for that pillar. The agent is told not to use anything it knows about the company beyond the documents it is given.
 - Data: the company's SEC filings (10-K annual reports, 10-Q quarterly reports and 8-K event reports, including the earnings release attached as exhibit 99.1), split into sections and stored in SQLite with their filing dates.
 - Tools the assessor can call: `search_sections` (search the company's filings up to the filing date), `get_section` (read one section) and `get_prior_assessments` (its earlier ratings for this pillar). Code fills in the company and the date, so the model can't read another company's filings or a later filing.
 - External systems: SEC EDGAR for filings, the Anthropic API for Claude Opus 5.5 and Haiku 5.5, and a Streamlit app for the analyst.
@@ -86,7 +91,7 @@ python -m eval.run_eval --split test --run-name v1 --budget 30
 
 The eval runs the agent and a keyword-alert baseline over the 5 test theses (BLMN is the dev thesis), each over the 12 months of filings after its date. Three Sonnet judges label every pillar-quarter of the test theses, and the majority vote is the label; no person labeled any row (see Deviations from the spec). The corpus is 335 filings and 1,678 sections across the six companies, of which 318 filings belong to the five test theses. Run v1 on Opus cost $21.33. The full report, with per-thesis numbers, examples, the failure log and a diagnosis, is in `reports/v1/results.md`.
 
-| Metric (test split, run v1) | Agent | Keyword baseline |
+| Metric (test split, run v1) | Agent | Keyword rule (naive floor) |
 |---|---|---|
 | Agreement with AI-jury labels (kappa) | 72%, 58 of 80 (0.58) | 29%, 23 of 80 (0.01) |
 | Agreement on running status (kappa) | 75% (0.61) | 29% (0.01) |
@@ -123,18 +128,25 @@ What we would change first: make BROKEN require the comparison that the pillar's
 
 ## Impact, deployment and adoption
 
-### Value against today's process
+### How it makes the analyst's job easier
 
-Today an analyst gets an alert for every filing (the naive tracker) or for every keyword mention (the baseline). Over a year on the 5 test positions, a plain filing feed sent 317 alerts, or 73 without NWSA's 244 daily buyback notices. The agent raised 59 alert cards: 34 status changes and 25 requests for a human look. Counted once per pillar per quarter, as the eval counts, the agent made 27 status changes and the keyword rule made 30. 8 of the agent's 27 matched the jury's labels, against 5 of the keyword rule's 30. The agent's 24 BROKEN calls included all 15 the jury made; the keyword rule made 49 and found 8. The agent doesn't replace reading the 10-K at earnings. It points the analyst to the filing and the sentence that bear on the thesis between reviews.
+- The first pass is done before the analyst opens the filing. Keystone has found the passages that bear on each pillar and drafted what they mean, so the analyst starts from a judgment to check.
+- The write-up and the logging are done. The analyst agrees, disagrees or adds a line, and the entry is recorded under the position.
+- The hardest comparison is supported. The assessor can search earlier filings and its own earlier ratings, though in run v1, 169 of 223 assessments used no tool.
+- Every finding carries its proof. All 432 quotes in run v1 were found word for word in the filing they cite.
+- History is traceable. A year later anyone can see which filing moved which pillar, what the analyst thought and what the fund decided.
 
-The alerts aren't clean yet. 19 of the agent's 27 status changes did not match the jury: in 15 the jury saw no change that quarter, and in 4 it changed to a different status. Most are over-called BROKENs (see the diagnosis in `reports/v1/results.md`). Fixing that comes before any rollout.
+Time saved has not been measured, so we call it an expected benefit. Keystone does not replace the analyst's own reading of the filing where the analyst wants it.
+
+The drafts aren't clean yet. 19 of the agent's 27 status changes did not match the jury: in 15 the jury saw no change that quarter, and in 4 it changed to a different status. Most are over-called BROKENs (see the diagnosis in `reports/v1/results.md`). Fixing that comes before any rollout.
 
 On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-name book, and ran unattended. Model time averaged about 11 seconds per filing over all 318 filings, or about 50 seconds for each of the 70 filings where a pillar was assessed.
 
 ### What deployment needs
 
 - A daily EDGAR poll in place of the historical replay. Each new filing goes through the same `process_filing` path the replay uses.
-- A scheduler and a shared database. SQLite works for one analyst; a team needs Postgres and logins.
+- A scheduler and a shared database. SQLite works for one analyst; a team needs Postgres, logins and user permissions.
+- A link to the fund's research management platform. Every entry, comment and decision would reach it automatically through its API, mapped onto its objects (company, note, tag) and its data permissions. We describe this but did not build it.
 - An Anthropic API key and a declared SEC User-Agent. The EDGAR client already stays under the SEC rate limit and caches downloads.
 - Thesis privacy. Theses are the fund's own research, so they stay on fund infrastructure, and API use needs data-retention terms that fit the fund's compliance rules.
 - Cost control and an audit trail, which exist already: a USD cap per run, the `llm_calls` table logging every model call, and every verdict and quote stored with the filing it came from.
@@ -144,7 +156,7 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 - The analyst keeps the decision. Nothing is monitored until the analyst approves the pillars, and every alert asks the analyst to agree or disagree.
 - Start in shadow mode: one or two analysts, about ten positions, one quarter, alongside the existing quarterly thesis review. Compare what the agent flagged with what the review found.
 - Measure adoption with the agree rate on alerts, alerts per position per week, and how much earlier than the review a break was flagged. Expand only when the agree rate clears a bar the team sets in advance.
-- Feed every disagreement back into the prompts and the failure log. These are the human labels the eval lacks today.
+- Every agree, disagree and comment is stored. The agree rate measures how often Keystone is right, disagreements show where the prompts need sharpening, and past rulings already flow into the assess prompt. These are also the human labels the eval lacks today.
 
 ### Risks
 
@@ -160,7 +172,9 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 - All 20 test pillars were approved as drafted, so the decompose step was not tested on its own.
 - The agent's models and the jury's model may know how these stocks did after the thesis dates. Point-in-time retrieval, the jury's name masking and the quote gate reduce this but can't rule it out.
 - Sections are split with heading patterns. Unusual filings fall back to fixed-size chunks.
-- Filings only: no transcripts, news or prices. Pillars about valuation or sentiment are listed as untestable.
+- Filings only: no transcripts, news or prices. Pillars about valuation or sentiment are listed as untestable. Earnings call transcripts would be the first new source.
+- Companies may draft filings so that AI tools miss or play down bad news (Bloomberg Law 2026). Analysts still read the filings after going through Keystone and review every flag, and Keystone learns from their feedback and from findings they add that it missed.
+- Keystone does not yet list notable items that touch no pillar (a new lawsuit, a management change, a new risk factor), and it does not compare a filing with the previous one of the same type.
 - No yearly renewal yet. A thesis is monitored until it is replaced, and there is no step at the 12-month mark to keep, rewrite or retire each pillar with the year's history attached. Adding one needs versioned pillars and a renewal date for each thesis.
 - Not investment advice. The analyst makes every decision.
 
@@ -197,9 +211,9 @@ streamlit run app/streamlit_app.py
 
 To spend cents instead of dollars, set `MODEL_STRONG=claude-haiku-5-5` in `.env` first. To spend nothing, read the committed `reports/demo/demo.md`. Rerunning `run_demo` overwrites that file.
 
-`docs/demo/keystone.html` is a clickable interface built from our runs (the Costco demo and the five eval theses). Open it in any browser; no install. Rebuild it with `python -m scripts.build_demo_html`, which needs our private eval data.
+`docs/demo/keystone.html` is a clickable interface built from our runs (the Costco demo and the five eval theses). Open it in any browser; no install. In it the analyst can agree or disagree with each card, comment and log a decision, switch to the PM view to reply, hide or show the entries that need no review, open each filing on SEC EDGAR and add a finding Keystone missed. These are kept in the browser only. An "Ask Keystone" bubble answers questions about the book from the replayed data, with sources and buttons that open the right card; it uses simple rules, not a model call. Each quote has a source preview, a window with the filing text around the quote and the quote highlighted, built by `thesis_monitor/preview.py` when the page is rebuilt from the database. Rebuild the page with `python -m scripts.build_demo_html`, which needs our private eval data.
 
-The app has four pages: add a position, approve pillars, positions (status cards and timeline), and alerts (with agree/disagree feedback). `docs/examples/demo_thesis.md` is a Costco thesis we wrote for testing.
+The app has four pages: add a position, approve pillars, positions (status cards and timeline), and alerts (agree or disagree, comments tagged analyst or PM with a logged decision, stored in the `alert_notes` table, and a source preview under each quote that shows the filing text around it with the quote highlighted). `docs/examples/demo_thesis.md` is a Costco thesis we wrote for testing.
 
 ### How the evaluation was run (needs the private theses)
 
