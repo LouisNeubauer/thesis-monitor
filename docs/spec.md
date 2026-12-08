@@ -1,6 +1,13 @@
 # Thesis Monitor: build specification
 
-> Status, Dec 6: this is the build plan as written on Dec 4, kept as a record. Labels came from an AI jury, not from the team, so the hand labeling and human kappa in sections 7, 10, 11 and 12 were not done. The masked ablation, the filing-reader page, the XBRL tool and the manual review of 20 assessments were not built. The `[__]` blanks are filled in `reports/v1/results.md`. Where this file and the README differ, the README is right.
+> Status, Dec 8: this is the build plan as written on Dec 4, kept as a record. The project is now called Keystone; the code keeps the name `thesis_monitor`. Where this file differs from the README or `docs/details.md`, those are right, and `docs/details.md` lists every change under "Deviations from the spec". The main ones:
+>
+> - Weak verdicts are re-checked by the agent (`selfcheck.py`, `docs/self_check_spec.md`) instead of going to an analyst review queue. Mentions of escalation and `needs_review` below describe the original plan.
+> - `claude-opus-5-5` rejects forced `tool_choice`, so single calls use structured outputs and the assessor's tool loop runs with `tool_choice` auto. Mentions of forced tool calls below describe the original plan.
+> - Labels came from an AI jury, not from the team, so the hand labeling and human kappa in sections 7, 10, 11 and 12 were not done.
+> - The masked ablation, the filing-reader page, the XBRL tool and the manual review of 20 assessments were not built.
+>
+> The `[__]` blanks are filled in `reports/v1/results.md`.
 
 15.071 The AI Edge, Project 2. Team: Nicolas Hong, Louis Neubauer, Robin Cen and Jose Plaza Carreras. Deadline: Tue Dec 8, 2026. Target: finish everything Fri Dec 4. Spec date: Fri Dec 4.
 
