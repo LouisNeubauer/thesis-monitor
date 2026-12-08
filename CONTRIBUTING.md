@@ -1,6 +1,6 @@
 # Contributing to Keystone
 
-Keystone is complete as a course prototype (MIT 15.071, Fall 2026). Everything the README describes as working is built and tested offline, and every pull request runs those tests on GitHub. The deployment pieces the README lists (a daily EDGAR check, a shared database, a link to a research platform) are not built. The notable items have not been run on real filings yet, and the self-check has not been evaluated. This file says how the code is organised, how to check a change, and how to get it merged. The README says what Keystone does; `docs/details.md` has the full write-up.
+Keystone is complete as a course prototype (MIT 15.071, Fall 2026). Everything the README describes as working is built and tested offline, and every pull request runs those tests on GitHub. The deployment pieces in `docs/details.md` (a daily EDGAR check, a shared database, a link to a research platform) are not built. The notable items have not been run on real filings yet, and the self-check has not been evaluated. This file says how the code is organised, how to check a change, and how to get it merged. The README says what Keystone does; `docs/details.md` has the full write-up.
 
 ## Setup
 

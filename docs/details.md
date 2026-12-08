@@ -128,7 +128,7 @@ The full diagnosis is in `reports/v1/results.md`. In short:
 - It sometimes reads direction instead of distance: a forecast that improves but still falls short of the pillar's target gets INTACT.
 - It re-rates repeated evidence, such as a 10-Q restating the earnings release, which costs a second call and can move a status twice.
 
-What we would change first: make BROKEN require the comparison that the pillar's "what would prove it wrong" note asks for (a growth rate or margin, not a bare table row); tell the assessor that falling short of the target is WEAKENING; skip sections that repeat evidence already assessed; label at least one thesis by hand to measure the jury; rerun the eval to measure the self-check (about $24); and try Sonnet for assessment, since Opus is 99% of the cost.
+What we would change first: make BROKEN require the comparison that the pillar's "what would prove it wrong" note asks for (a growth rate or margin, not a bare table row); tell the assessor that falling short of the target is WEAKENING; skip sections that repeat evidence already assessed; label at least one thesis by hand to measure the jury; rerun the eval to measure the self-check (about $24); and try Sonnet for assessment, since Opus is 99% of the cost. The self-check prompt already applies the first rule: a decline alone, or a table row with no growth rate, margin or share, is at most weakening. This is untested, and it may wrongly downgrade correct "broken" calls on pillars whose breaking test is itself a decline, for example a renewal rate falling below the prior quarter's.
 
 ## Impact, deployment and adoption
 
@@ -154,6 +154,7 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 - A link to the fund's research management platform. Every entry, comment and decision would reach it automatically through its API, mapped onto its objects (company, note, tag) and its data permissions. We describe this but did not build it.
 - An Anthropic API key and a declared SEC User-Agent. The EDGAR client already stays under the SEC rate limit and caches downloads.
 - Thesis privacy. Theses are the fund's own research, so they stay on fund infrastructure, and API use needs data-retention terms that fit the fund's compliance rules.
+- A place in the app for the cases that produce no card (see Limitations): ratings the self-check held or downgraded, and reports that could not be read.
 - Cost control and an audit trail, which exist already: a USD cap per run, the `llm_calls` table logging every model call, and every verdict and quote stored with the filing it came from.
 
 ### Adoption and change management
@@ -176,6 +177,7 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 - Two failure categories had no human review: no sample of assessments was checked for the wrong criterion, and the 21 hindsight flags were sorted by an AI assistant only.
 - All 20 test pillars were approved as drafted, so the decompose step was not tested on its own.
 - The self-check has not been evaluated, and it is Opus checking Opus, so it can repeat the assessor's mistakes.
+- Two cases now produce no card. When the self-check downgrades a rating or holds it as uncertain, the rating stays where it was and the reason is only in the assessment's trace. When a 10-K or 10-Q cannot be split into sections, every pillar keeps its rating without the report being read; the run prints a warning and logs the failure, but the app does not show either.
 - The agent's models and the jury's model may know how these stocks did after the thesis dates. Point-in-time retrieval, the jury's name masking and the quote gate reduce this but can't rule it out.
 - Sections are split with heading patterns. Unusual filings fall back to fixed-size chunks.
 - Filings only: no transcripts, news or prices. Pillars about valuation or sentiment are listed as untestable. Earnings call transcripts would be the first new source.

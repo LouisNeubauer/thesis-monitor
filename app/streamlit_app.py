@@ -308,7 +308,6 @@ def page_alerts():
                     if text.strip() or dec:
                         state.add_note(conn, al["alert_id"], role.lower(), text, dec)
                         st.rerun()
-    st.caption("* needs review")
 
 
 PAGES = {"1. Add position": page_add, "2. Approve pillars": page_approve,
