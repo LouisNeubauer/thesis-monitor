@@ -46,25 +46,25 @@ def test_window_end_is_twelve_months_out():
 
 # --- kappa ------------------------------------------------------------------
 
-LABELS = ("INTACT", "WEAKENING", "BROKEN", "NO_NEW_EVIDENCE", "UNCERTAIN")
+LABELS = ("ON_TRACK", "TO_REVIEW", "INVALIDATED", "NO_NEW_EVIDENCE", "UNCERTAIN")
 
 
 def test_kappa_is_one_for_perfect_agreement():
-    a = ["INTACT", "INTACT", "INTACT", "BROKEN"]
+    a = ["ON_TRACK", "ON_TRACK", "ON_TRACK", "INVALIDATED"]
     assert metrics.cohens_kappa(a, list(a), LABELS) == pytest.approx(1.0)
 
 
 def test_kappa_is_zero_at_chance():
-    a = ["INTACT", "INTACT", "BROKEN", "BROKEN"]
-    b = ["INTACT", "BROKEN", "INTACT", "BROKEN"]
+    a = ["ON_TRACK", "ON_TRACK", "INVALIDATED", "INVALIDATED"]
+    b = ["ON_TRACK", "INVALIDATED", "ON_TRACK", "INVALIDATED"]
     assert metrics.cohens_kappa(a, b, LABELS) == pytest.approx(0.0)
 
 
 def test_kappa_ignores_agreement_from_one_dominant_label():
     """Two labellers who almost always say NO_NEW_EVIDENCE agree often but
     demonstrate nothing. Raw agreement is 0.8; kappa must be far lower."""
-    a = ["NO_NEW_EVIDENCE"] * 8 + ["BROKEN", "INTACT"]
-    b = ["NO_NEW_EVIDENCE"] * 8 + ["INTACT", "BROKEN"]
+    a = ["NO_NEW_EVIDENCE"] * 8 + ["INVALIDATED", "ON_TRACK"]
+    b = ["NO_NEW_EVIDENCE"] * 8 + ["ON_TRACK", "INVALIDATED"]
     raw = sum(1 for x, y in zip(a, b) if x == y) / len(a)
     assert raw == pytest.approx(0.8)
     # By hand: p0 = 0.8, pe = 0.64 + 0.01 + 0.01 = 0.66,
@@ -74,12 +74,12 @@ def test_kappa_ignores_agreement_from_one_dominant_label():
 
 
 def test_kappa_handles_both_labellers_using_one_label():
-    assert metrics.cohens_kappa(["INTACT"] * 5, ["INTACT"] * 5, LABELS) == 1.0
+    assert metrics.cohens_kappa(["ON_TRACK"] * 5, ["ON_TRACK"] * 5, LABELS) == 1.0
 
 
 def test_kappa_rejects_mismatched_input():
     with pytest.raises(ValueError):
-        metrics.cohens_kappa(["INTACT"], ["INTACT", "BROKEN"], LABELS)
+        metrics.cohens_kappa(["ON_TRACK"], ["ON_TRACK", "INVALIDATED"], LABELS)
 
 
 # --- agreement and confusion ------------------------------------------------
@@ -92,8 +92,8 @@ def k(pillar, quarter):
 
 
 def test_agreement_counts_only_shared_keys():
-    agent = {k("P1", "Q1"): "INTACT", k("P2", "Q1"): "BROKEN"}
-    human = {k("P1", "Q1"): "INTACT"}
+    agent = {k("P1", "Q1"): "ON_TRACK", k("P2", "Q1"): "INVALIDATED"}
+    human = {k("P1", "Q1"): "ON_TRACK"}
     result = metrics.agreement(agent, human)
     assert result["n"] == 1
     assert result["agreement"] == 1.0
@@ -103,28 +103,28 @@ def test_confusion_matrix_is_four_by_five():
     matrix = metrics.confusion_matrix({}, {})
     assert len(matrix) == 4
     assert all(len(row) == 5 for row in matrix.values())
-    assert "UNCERTAIN" in matrix["BROKEN"]
+    assert "UNCERTAIN" in matrix["INVALIDATED"]
 
 
 def test_confusion_matrix_counts_human_rows_agent_columns():
     agent = {k("P1", "Q1"): "UNCERTAIN"}
-    human = {k("P1", "Q1"): "BROKEN"}
-    assert metrics.confusion_matrix(agent, human)["BROKEN"]["UNCERTAIN"] == 1
+    human = {k("P1", "Q1"): "INVALIDATED"}
+    assert metrics.confusion_matrix(agent, human)["INVALIDATED"]["UNCERTAIN"] == 1
 
 
-def test_recall_on_broken_strict_and_lenient():
-    human = {k("P1", "Q1"): "BROKEN", k("P2", "Q1"): "BROKEN",
-             k("P3", "Q1"): "BROKEN", k("P4", "Q1"): "INTACT"}
-    agent = {k("P1", "Q1"): "BROKEN", k("P2", "Q1"): "WEAKENING",
-             k("P3", "Q1"): "INTACT", k("P4", "Q1"): "INTACT"}
-    result = metrics.recall_on_broken(agent, human)
-    assert result["n_broken"] == 3
+def test_recall_on_invalidated_strict_and_lenient():
+    human = {k("P1", "Q1"): "INVALIDATED", k("P2", "Q1"): "INVALIDATED",
+             k("P3", "Q1"): "INVALIDATED", k("P4", "Q1"): "ON_TRACK"}
+    agent = {k("P1", "Q1"): "INVALIDATED", k("P2", "Q1"): "TO_REVIEW",
+             k("P3", "Q1"): "ON_TRACK", k("P4", "Q1"): "ON_TRACK"}
+    result = metrics.recall_on_invalidated(agent, human)
+    assert result["n_invalidated"] == 3
     assert result["strict"] == pytest.approx(1 / 3)
     assert result["lenient"] == pytest.approx(2 / 3)
 
 
 def test_abstention_rate():
-    agent = {k("P1", "Q1"): "UNCERTAIN", k("P2", "Q1"): "INTACT"}
+    agent = {k("P1", "Q1"): "UNCERTAIN", k("P2", "Q1"): "ON_TRACK"}
     assert metrics.abstention_rate(agent) == 0.5
 
 
@@ -133,59 +133,59 @@ def test_abstention_rate():
 
 def test_no_new_evidence_carries_the_status_forward():
     series = metrics.status_series(
-        {"Q1": "BROKEN", "Q2": "NO_NEW_EVIDENCE", "Q3": "NO_NEW_EVIDENCE"}
+        {"Q1": "INVALIDATED", "Q2": "NO_NEW_EVIDENCE", "Q3": "NO_NEW_EVIDENCE"}
     )
-    assert series == {"Q1": "BROKEN", "Q2": "BROKEN", "Q3": "BROKEN", "Q4": "BROKEN"}
+    assert series == {"Q1": "INVALIDATED", "Q2": "INVALIDATED", "Q3": "INVALIDATED", "Q4": "INVALIDATED"}
 
 
 def test_uncertain_also_carries_forward():
-    series = metrics.status_series({"Q1": "WEAKENING", "Q2": "UNCERTAIN"})
-    assert series["Q2"] == "WEAKENING"
+    series = metrics.status_series({"Q1": "TO_REVIEW", "Q2": "UNCERTAIN"})
+    assert series["Q2"] == "TO_REVIEW"
 
 
-def test_a_pillar_starts_intact():
-    assert metrics.status_series({})["Q1"] == "INTACT"
+def test_a_pillar_starts_on_track():
+    assert metrics.status_series({})["Q1"] == "ON_TRACK"
 
 
 # --- false alerts -----------------------------------------------------------
 
 
 def test_a_change_the_human_also_made_is_not_a_false_alert():
-    agent = {k("P1", "Q1"): "BROKEN"}
-    human = {k("P1", "Q1"): "BROKEN"}
+    agent = {k("P1", "Q1"): "INVALIDATED"}
+    human = {k("P1", "Q1"): "INVALIDATED"}
     result = metrics.false_alerts(agent, human)
     assert result["false_alerts"] == 0
     assert result["true_alerts"] == 1
 
 
 def test_a_change_the_human_did_not_make_is_a_false_alert():
-    agent = {k("P1", "Q1"): "BROKEN"}
-    human = {k("P1", "Q1"): "INTACT"}
+    agent = {k("P1", "Q1"): "INVALIDATED"}
+    human = {k("P1", "Q1"): "ON_TRACK"}
     assert metrics.false_alerts(agent, human)["false_alerts"] == 1
 
 
 def test_a_change_to_a_different_status_is_still_a_false_alert():
     """The human moved too, but not to where the agent went."""
-    agent = {k("P1", "Q1"): "BROKEN"}
-    human = {k("P1", "Q1"): "WEAKENING"}
+    agent = {k("P1", "Q1"): "INVALIDATED"}
+    human = {k("P1", "Q1"): "TO_REVIEW"}
     assert metrics.false_alerts(agent, human)["false_alerts"] == 1
 
 
 def test_false_alerts_are_reported_per_position_quarter():
-    agent = {k("P1", "Q1"): "BROKEN"}
-    human = {k("P1", "Q1"): "INTACT"}
+    agent = {k("P1", "Q1"): "INVALIDATED"}
+    human = {k("P1", "Q1"): "ON_TRACK"}
     result = metrics.false_alerts(agent, human)
     assert result["position_quarters"] == 4
     assert result["false_per_position_quarter"] == pytest.approx(0.25)
 
 
 def test_routing_recall_ignores_quarters_with_no_evidence():
-    human = {k("P1", "Q1"): "BROKEN", k("P2", "Q1"): "NO_NEW_EVIDENCE"}
+    human = {k("P1", "Q1"): "INVALIDATED", k("P2", "Q1"): "NO_NEW_EVIDENCE"}
     assert metrics.routing_recall({k("P1", "Q1")}, human) == {"n": 1, "recall": 1.0}
 
 
 def test_routing_recall_catches_a_pillar_never_assessed():
-    human = {k("P1", "Q1"): "BROKEN"}
+    human = {k("P1", "Q1"): "INVALIDATED"}
     assert metrics.routing_recall(set(), human)["recall"] == 0.0
 
 
@@ -221,15 +221,15 @@ def test_lookahead_on_empty_rationale():
 
 
 def test_missed_break_is_only_recorded_when_the_agent_said_nothing():
-    human = {k("P1", "Q1"): "BROKEN", k("P2", "Q1"): "BROKEN"}
-    agent = {k("P1", "Q1"): "INTACT", k("P2", "Q1"): "WEAKENING"}
+    human = {k("P1", "Q1"): "INVALIDATED", k("P2", "Q1"): "INVALIDATED"}
+    agent = {k("P1", "Q1"): "ON_TRACK", k("P2", "Q1"): "TO_REVIEW"}
     found = failures.detect_missed_breaks(agent, human)
     assert len(found) == 1
     assert "t1:P1" == found[0]["pillar_uid"]
 
 
 def test_over_abstention_is_recorded_where_a_human_answered():
-    human = {k("P1", "Q1"): "BROKEN"}
+    human = {k("P1", "Q1"): "INVALIDATED"}
     agent = {k("P1", "Q1"): "UNCERTAIN"}
     assert len(failures.detect_over_abstention(agent, human)) == 1
 

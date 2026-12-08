@@ -16,7 +16,7 @@ Rules:
    filing: a reported number moving in a direction, a disclosed decision, a new or
    removed disclosure. Use thresholds only if the thesis states them. Do not invent
    numbers.
-3. Pillars must not overlap. If two beliefs would be confirmed or broken by the
+3. Pillars must not overlap. If two beliefs would be confirmed or invalidated by the
    same disclosure, merge them.
 4. Use the thesis author's own reasoning. Do not add beliefs the author did not
    state or clearly imply.
@@ -80,10 +80,10 @@ about this company from other sources, including events after {as_of}. If you
 find yourself relying on outside knowledge, choose UNCERTAIN.
 
 Verdicts:
-- INTACT: the new filing contains evidence that meets confirms_if.
-- WEAKENING: evidence moves toward breaks_if without meeting it, or confirms_if is
+- ON_TRACK: the new filing contains evidence that meets confirms_if.
+- TO_REVIEW: evidence moves toward breaks_if without meeting it, or confirms_if is
   no longer met but breaks_if is not met either.
-- BROKEN: the filing contains evidence that meets breaks_if.
+- INVALIDATED: the filing contains evidence that meets breaks_if.
 - NO_NEW_EVIDENCE: nothing in this filing bears on either criterion, or it only
   repeats facts already covered in the prior assessments shown below.
 - UNCERTAIN: relevant evidence exists but it conflicts, or a number you need is
@@ -166,8 +166,8 @@ anything you know about this company from other sources, including events after
 How to check:
 1. Read the excerpts and test the verdict against confirms_if and breaks_if
    yourself. Keep it only if the excerpts support it.
-2. BROKEN needs evidence that meets breaks_if. A decline alone, or a table row
-   with no growth rate, margin or share, is at most WEAKENING.
+2. INVALIDATED needs evidence that meets breaks_if. A decline alone, or a table row
+   with no growth rate, margin or share, is at most TO_REVIEW.
 3. Quotes must be copied character for character from the excerpts below, each
    at least one full clause and at least 15 characters, with its section_id.
    Replace any quote that failed verification or is too short. A verdict other

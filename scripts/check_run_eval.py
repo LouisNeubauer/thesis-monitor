@@ -15,26 +15,26 @@ if not (EVAL_DIR / "labels_final.csv").exists():
     raise SystemExit("SKIPPED: check_run_eval needs the private eval data in data/private/eval/, which is not in the repo.")
 
 # 1. Running status: NO_NEW_EVIDENCE and UNCERTAIN carry the last status forward.
-human = {("t", "P1", "Q1"): "INTACT", ("t", "P1", "Q2"): "WEAKENING",
-         ("t", "P1", "Q3"): "WEAKENING", ("t", "P1", "Q4"): "BROKEN"}
-agent = {("t", "P1", "Q1"): "NO_NEW_EVIDENCE", ("t", "P1", "Q2"): "WEAKENING",
+human = {("t", "P1", "Q1"): "ON_TRACK", ("t", "P1", "Q2"): "TO_REVIEW",
+         ("t", "P1", "Q3"): "TO_REVIEW", ("t", "P1", "Q4"): "INVALIDATED"}
+agent = {("t", "P1", "Q1"): "NO_NEW_EVIDENCE", ("t", "P1", "Q2"): "TO_REVIEW",
          ("t", "P1", "Q3"): "NO_NEW_EVIDENCE", ("t", "P1", "Q4"): "UNCERTAIN"}
 assert [R.statuses(agent)[("t", "P1", q)] for q in ("Q1", "Q2", "Q3", "Q4")] == \
-    ["INTACT", "WEAKENING", "WEAKENING", "WEAKENING"]
-# Raw labels match in 1 of 4 quarters; running status in 3 of 4 (only Q4's BROKEN is missed).
+    ["ON_TRACK", "TO_REVIEW", "TO_REVIEW", "TO_REVIEW"]
+# Raw labels match in 1 of 4 quarters; running status in 3 of 4 (only Q4's INVALIDATED is missed).
 s = R.status_agreement(agent, human)
 assert s["n"] == 4 and s["agreement"] == 0.75, s
 
 # 2. Never-assessed pillar-quarters count as NO_NEW_EVIDENCE; `only` keeps chosen theses.
-filled = R.fill_unassessed({("t", "P1", "Q2"): "BROKEN"}, list(human))
-assert filled == {("t", "P1", "Q1"): "NO_NEW_EVIDENCE", ("t", "P1", "Q2"): "BROKEN",
+filled = R.fill_unassessed({("t", "P1", "Q2"): "INVALIDATED"}, list(human))
+assert filled == {("t", "P1", "Q1"): "NO_NEW_EVIDENCE", ("t", "P1", "Q2"): "INVALIDATED",
                   ("t", "P1", "Q3"): "NO_NEW_EVIDENCE", ("t", "P1", "Q4"): "NO_NEW_EVIDENCE"}
 assert R.only({("t", "P1", "Q1"): "X", ("u", "P1", "Q1"): "Y"}, {"u"}) == {("u", "P1", "Q1"): "Y"}
 
 # 3. Per-item rows: one per labeled pillar-quarter, with labels, statuses and the assessed flag.
 rows = R.per_item_rows(human, agent, {("t", "P1", "Q2")})
-assert len(rows) == 4 and rows[1] == ["t", "P1", "Q2", "WEAKENING", "WEAKENING",
-                                      "WEAKENING", "WEAKENING", 1], rows[1]
+assert len(rows) == 4 and rows[1] == ["t", "P1", "Q2", "TO_REVIEW", "TO_REVIEW",
+                                      "TO_REVIEW", "TO_REVIEW", 1], rows[1]
 
 with tempfile.TemporaryDirectory() as d:
     # 4. A $0 run under a new run id finishes no thesis, so nothing is scored, instead of

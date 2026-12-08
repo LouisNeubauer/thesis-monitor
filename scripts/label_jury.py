@@ -45,7 +45,7 @@ PERSONAS = {
     "short_seller": "You are a skeptical short seller. You look hard for signs that the claim is failing, "
                     "but you only call it failing when the excerpts show it.",
     "portfolio_manager": "You are a buy-side portfolio manager who owns this stock. You ask whether the "
-                         "original reason to own it still holds after this quarter.",
+                         "pillar still holds after this quarter.",
     "forensic_accountant": "You are a forensic accountant. You read the reported numbers closely: definitions, "
                            "one-off items, non-GAAP adjustments, and whether the figures really show what is claimed.",
 }
@@ -53,9 +53,9 @@ PERSONAS = {
 RULES = """You label one belief (a "pillar") from an investment thesis, using only the SEC filing excerpts provided for one quarter.
 
 Labels:
-- INTACT: the excerpts contain evidence that meets the confirms-if test, or clearly show the pillar holding.
-- WEAKENING: the evidence moves toward the breaks-if test without meeting it, or the confirms-if test is no longer met but the breaks-if test is not met either.
-- BROKEN: the excerpts contain evidence that meets the breaks-if test.
+- ON_TRACK: the excerpts contain evidence that meets the confirms-if test, or clearly show the pillar holding.
+- TO_REVIEW: the evidence moves toward the breaks-if test without meeting it, or the confirms-if test is no longer met but the breaks-if test is not met either.
+- INVALIDATED: the excerpts contain evidence that meets the breaks-if test.
 - NO_NEW_EVIDENCE: nothing in the excerpts bears on either test.
 
 Company, brand and people names are replaced with placeholders such as [COMPANY]. Do not try to identify the company, and do not use anything you know about it or about events after these filings. Judge only from the excerpts.
@@ -64,7 +64,7 @@ Return the id of the filing with the main evidence (like F2; empty for NO_NEW_EV
 
 
 class Vote(BaseModel):
-    label: Literal["INTACT", "WEAKENING", "BROKEN", "NO_NEW_EVIDENCE"]
+    label: Literal["ON_TRACK", "TO_REVIEW", "INVALIDATED", "NO_NEW_EVIDENCE"]
     evidence_filing: str = Field(description="Filing id like F2, or empty for NO_NEW_EVIDENCE")
     quote: str = Field(description="One short verbatim quote from the excerpts, or empty")
     rationale: str = Field(description="One or two sentences")
@@ -187,13 +187,13 @@ def accession_for(evidence_filing: str, fmap: dict) -> str:
 
 def tally(labels: list[str]) -> tuple[str | None, str]:
     """(jury label or None, status). 3/3 and 2/3 decide, except a 2/3 vote whose
-    third judge says BROKEN, which a human should see."""
+    third judge says INVALIDATED, which a human should see."""
     top, n = Counter(labels).most_common(1)[0]
     if n == 3:
         return top, "unanimous"
     if n == 2:
         odd = next(lab for lab in labels if lab != top)
-        return (None, "minority_broken") if odd == "BROKEN" else (top, "majority")
+        return (None, "minority_invalidated") if odd == "INVALIDATED" else (top, "majority")
     return None, "split"
 
 

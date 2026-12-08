@@ -140,7 +140,7 @@ def test_verify_assessment_marks_a_real_quote_verified(conn):
     real = section.text[start : start + 80]
 
     a = Assessment(
-        pillar_id="P1", verdict="INTACT", confidence="high",
+        pillar_id="P1", verdict="ON_TRACK", confidence="high",
         criteria_met="confirms_if", rationale="Buybacks continued.",
         quotes=[Quote(section_id=REPURCHASE_SECTION, text=real)],
     )
@@ -153,7 +153,7 @@ def test_verify_assessment_marks_a_real_quote_verified(conn):
 
 def test_verify_assessment_rejects_an_invented_quote(conn):
     a = Assessment(
-        pillar_id="P1", verdict="BROKEN", confidence="high",
+        pillar_id="P1", verdict="INVALIDATED", confidence="high",
         criteria_met="breaks_if", rationale="Made up.",
         quotes=[Quote(section_id=REPURCHASE_SECTION,
                       text="The Company halted all share repurchases.")],
@@ -164,7 +164,7 @@ def test_verify_assessment_rejects_an_invented_quote(conn):
 def test_verify_assessment_rejects_an_invented_section_id(conn):
     """A hallucinated section id must fail verification, not raise."""
     a = Assessment(
-        pillar_id="P1", verdict="BROKEN", confidence="low",
+        pillar_id="P1", verdict="INVALIDATED", confidence="low",
         criteria_met="breaks_if", rationale="Made up.",
         quotes=[Quote(section_id="0000000000-00-000000:NOPE", text="anything")],
     )
@@ -175,7 +175,7 @@ def test_verify_assessment_preserves_quote_order(conn):
     section = R.get_section(conn, REPURCHASE_SECTION, "2024-06-01")
     good = section.text[:60]
     a = Assessment(
-        pillar_id="P1", verdict="INTACT", confidence="medium",
+        pillar_id="P1", verdict="ON_TRACK", confidence="medium",
         criteria_met="confirms_if", rationale="Mixed.",
         quotes=[
             Quote(section_id=REPURCHASE_SECTION, text="not in the filing at all"),

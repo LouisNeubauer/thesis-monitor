@@ -92,5 +92,5 @@ with closing(db.connect()) as conn:
     assert not fails, [f["detail"] for f in fails]
     assert len(hist) == 4, "every pillar gets a history row on every filing"
     p1_after = [h["new_status"] for h in hist if h["pillar_uid"] == "cost:P1"]
-    assert p1_after[-1] in ("BROKEN", "WEAKENING"), f"renewal fell to 89.1%: {p1_after}"
+    assert p1_after[-1] in ("INVALIDATED", "TO_REVIEW"), f"renewal fell to 89.1%: {p1_after}"
 print("SMOKE TEST PASSED")

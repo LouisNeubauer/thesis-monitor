@@ -8,12 +8,12 @@ One script, `scripts/label_jury.py`, run from the repo root.
 
 1. **Rows.** Every (thesis, pillar, quarter) for the 5 `test` theses in `data/private/eval/` (BLMN is `dev` and is skipped): 5 × 4 × 4 = 80 rows. Pillars come from `pillars_frozen.jsonl`.
 2. **Evidence pack per row.** From that quarter's filings only (`quarter_of`): every section except the 8-K exhibit index (Item 9.01), cut into paragraph chunks and ranked by matches on the pillar's frozen `baseline_keywords` plus its approved `keywords`, capped at about 3,000 words. 8-K Items 1.01, 1.02 and 5.02 are always included. NWSA's routine buyback 8-Ks are left out. Company names, tickers and brands in `mask_terms` are replaced with `[COMPANY]`.
-3. **Three judges on `claude-sonnet-5-5`** (the agent uses Opus and Haiku). Personas: skeptical short seller, buy-side portfolio manager, forensic accountant. Each one sees only the masked pillar (statement, confirms_if, breaks_if) and the evidence pack. No agent prompts or outputs, no other quarters. Each returns a label (INTACT, WEAKENING, BROKEN, NO_NEW_EVIDENCE), the evidence accession and one short quote, through `llm.call_structured`, so every call is logged in `llm_calls`.
-4. **Vote.** 3/3 or 2/3 agreement gives the jury label. A 3-way split, or a 2/3 vote where the third judge says BROKEN, goes to the human queue.
+3. **Three judges on `claude-sonnet-5-5`** (the agent uses Opus and Haiku). Personas: skeptical short seller, buy-side portfolio manager, forensic accountant. Each one sees only the masked pillar (statement, confirms_if, breaks_if) and the evidence pack. No agent prompts or outputs, no other quarters. Each returns a label (ON_TRACK, TO_REVIEW, INVALIDATED, NO_NEW_EVIDENCE), the evidence accession and one short quote, through `llm.call_structured`, so every call is logged in `llm_calls`.
+4. **Vote.** 3/3 or 2/3 agreement gives the jury label. A 3-way split, or a 2/3 vote where the third judge says INVALIDATED, goes to the human queue.
 5. **Human queue.** `human_queue.csv` holds every disputed row plus 15 random rows the jury agreed on (fixed seed). Its columns match `label_template.csv`, plus the evidence pack path. The team splits it.
 6. **Merge.** `--merge` writes `labels_final.csv`: human labels where given, jury labels otherwise. It also prints the jury-vs-human agreement on the 15 audit rows.
 
-Update, Dec 5: steps 5 and 6 were built but not used. `--merge --jury-only` writes `labels_final.csv` from the jury alone. The 6 disputed rows, all 2-of-3 votes where the third judge said BROKEN, take the majority label. The human queue and the 15-row audit are not used, so the jury's accuracy against humans is unknown.
+Update, Dec 5: steps 5 and 6 were built but not used. `--merge --jury-only` writes `labels_final.csv` from the jury alone. The 6 disputed rows, all 2-of-3 votes where the third judge said INVALIDATED, take the majority label. The human queue and the 15-row audit are not used, so the jury's accuracy against humans is unknown.
 
 Outputs go to `data/private/eval/jury/` (gitignored): `packs/`, `votes.csv`, `jury_labels.csv`, `human_queue.csv`.
 

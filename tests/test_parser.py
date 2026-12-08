@@ -323,7 +323,7 @@ def test_one_section_holding_almost_everything_is_a_fallback():
 
 
 def test_a_healthy_split_is_not_flagged_as_degenerate():
-    """A real 10-Q concentrates words without being broken.
+    """A real 10-Q concentrates words without being badly split.
 
     The most concentrated real filing in our corpus puts 76% of its words in
     one section; the backstop must leave that alone.

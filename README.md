@@ -1,6 +1,6 @@
 # Keystone
 
-Keystone is an agent that checks an investment thesis against every new SEC filing. An analyst pastes a thesis; a strong model splits it into 3 to 5 testable claims (pillars), which the analyst approves. For each new 10-K, 10-Q or 8-K, the agent rates every pillar the filing touches as INTACT, WEAKENING or BROKEN (or NO_NEW_EVIDENCE / UNCERTAIN), backs each rating with quotes that code verifies against the filing, and raises an alert card only when a rating changes.
+Keystone is an agent that checks an investment thesis against every new SEC filing. An analyst pastes a thesis; a strong model splits it into 3 to 5 testable claims (pillars), which the analyst approves. For each new 10-K, 10-Q or 8-K, the agent rates every pillar the filing touches as ON_TRACK, TO_REVIEW or INVALIDATED (or NO_NEW_EVIDENCE / UNCERTAIN), backs each rating with quotes that code verifies against the filing, and raises an alert card only when a rating changes.
 
 MIT 15.071 The AI Edge, Fall 2026 (Project 2), by Nicolas Hong, Louis Neubauer, Robin Cen and Jose Plaza Carreras. The package is `thesis_monitor`. The problem, evaluation, impact, deployment and adoption plan are in [`docs/details.md`](docs/details.md).
 
@@ -19,7 +19,7 @@ Streamlit app and eval harness read SQLite.
 
 - Models: `claude-opus-5-5` decomposes, assesses and self-checks; `claude-haiku-5-5` routes. Single calls use structured outputs validated with pydantic (`llm.call_structured`). The assessor runs a tool loop (`llm.run_tool_loop`) with `search_sections`, `get_section` and `get_prior_assessments`; code caps it at 4 calls and validates the final `submit_assessment`.
 - No look-ahead: every filing read goes through `retrieval.py` with an `as_of` date, and the tools get the company and date from code, never from the model.
-- Evidence gate: a status moves only on a quote of at least 15 characters that `verify.py` finds in the filing being assessed. A weak verdict (BROKEN, a failed or short quote, a low-confidence change, UNCERTAIN twice, a badly parsed 10-K/10-Q) gets one self-check call (`selfcheck.py`) before `state.py` applies it.
+- Evidence gate: a status moves only on a quote of at least 15 characters that `verify.py` finds in the filing being assessed. A weak verdict (INVALIDATED, a failed or short quote, a low-confidence change, UNCERTAIN twice, a badly parsed 10-K/10-Q) gets one self-check call (`selfcheck.py`) before `state.py` applies it.
 - State: one SQLite file (`db.py`). Every row carries a `run_id`, so runs resume where they stopped. Every model call is logged with tokens and latency in `llm_calls`, and each run stops at a USD cap (default $2).
 - Code map: [`CONTRIBUTING.md`](CONTRIBUTING.md). Design choices and alternatives: [`docs/details.md`](docs/details.md) and [`docs/spec.md`](docs/spec.md).
 
@@ -53,6 +53,7 @@ python -m thesis_monitor.monitor --thesis <thesis_id> --until 2024-03-15     # s
 - The app has four pages: add a position, approve pillars, positions (status cards, timeline, risk-factor changes) and alerts (quotes with a source preview, agree/disagree, comments and decisions). The app and the CLI share run id `app`, so either one resumes the other.
 - `docs/demo/keystone.html` is a clickable interface built from our runs; open it in a browser, no install.
 - The `smoke_*` scripts make a few real Haiku calls each (under a cent).
+- The statuses are ON_TRACK, TO_REVIEW and INVALIDATED in the code and "on track", "to review" and "invalidated" on screen. If your database or private label files were made before the statuses were renamed, run `python -m scripts.migrate_terms` once. It makes a backup first.
 - The evaluation needs the private theses in `data/private/` (not in the repo): `python -m eval.run_eval --split test --run-name v1 --budget 30`.
 
 ## Results (run v1)
@@ -97,7 +98,7 @@ The chart counts how many of the 80 checks each side gave each status. The judge
 - Keystone read 318 filings and raised 59 alert cards in the year, about one a month per company. 25 of the 59 asked the analyst to double-check a weak rating, which Keystone now does itself.
 - The run cost $4.27 per company per year on Opus, about $130 a year for 30 companies.
 
-This run predates the self-check, which has not been evaluated yet. The chart is drawn from `reports/v1/metrics.json` by `python -m scripts.make_results_chart`. Full report and diagnosis: [`reports/v1/results.md`](reports/v1/results.md).
+This run predates the self-check, which has not been evaluated yet. It also predates the current status names: the stored results were relabelled (`scripts/migrate_terms.py`) and the run was not repeated. The chart is drawn from `reports/v1/metrics.json` by `python -m scripts.make_results_chart`. Full report and diagnosis: [`reports/v1/results.md`](reports/v1/results.md).
 
 ### Examples: one match and two disagreements
 

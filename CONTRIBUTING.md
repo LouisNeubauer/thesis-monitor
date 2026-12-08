@@ -31,7 +31,7 @@ The tests and checks below need no API key and no `.env`.
 | `thesis_monitor/notable.py` | Other notable items per filing (opt-in, `NOTABLE_ITEMS=1`) | B |
 | `thesis_monitor/monitor.py` | Replays a position's filings in date order | B |
 | `app/streamlit_app.py` | The analyst's app | B |
-| `eval/`, `scripts/ingest.py`, `scripts/label_jury.py` | Evaluation and data loading | A |
+| `eval/`, `scripts/ingest.py`, `scripts/label_jury.py`, `scripts/make_results_chart.py` | Evaluation, data loading and the README chart | A |
 | `scripts/run_demo.py`, `scripts/decompose_all.py` | End-to-end demo and batch decompose | B |
 | `scripts/build_demo_html.py`, `docs/demo/` | The clickable demo page and its template | B |
 | `scripts/check_*.py`, `scripts/smoke_*.py`, `tests/` | Offline checks, live smoke tests, unit tests | both |
@@ -66,6 +66,8 @@ python -m scripts.check_app             # the Streamlit app, headless, offline
 
 ## Data you won't have
 
+The three statuses were renamed to ON_TRACK, TO_REVIEW and INVALIDATED on Dec 8. If your `data/thesis_monitor.db` or `data/private/eval/` files are older than that, run `python -m scripts.migrate_terms` once after pulling: it renames the stored values and keeps a backup of every file it changes. Until you do, the app and the evaluation will stop on the old names.
+
 The five eval theses are third-party write-ups, kept out of the repo in `data/private/`, and the filings database lives in `data/thesis_monitor.db`. Without them you can still:
 
 - run the Costco demo end to end from public filings: `python -m scripts.run_demo --budget 5` (about $4 on Opus)
@@ -78,7 +80,7 @@ Rebuilding the demo page (`python -m scripts.build_demo_html`) and rerunning the
 
 Where the project stands is in `docs/open-questions.md` (decisions so far, and the open items). The main ones:
 
-- Keystone over-calls BROKEN (9 of its 24 BROKEN calls in run v1). The fix we would try first is in `docs/details.md`, "What went wrong and what we would change".
+- Keystone over-calls INVALIDATED (9 of its 24 INVALIDATED calls in run v1). The fix we would try first is in `docs/details.md`, "What went wrong and what we would change".
 - The self-check came after run v1 and has not been evaluated. Rerunning the evaluation (`python -m eval.run_eval --split test --run-name v2 --budget 30`, about $24) would measure it.
 - The answer key comes from an AI jury. Labeling at least one thesis by hand would show how far to trust it.
 - Other notable items (`NOTABLE_ITEMS=1`) are built and tested offline but have not been run on real filings.

@@ -26,7 +26,7 @@ from . import failures, metrics
 from .dataset import (AGENT_LABELS, EVAL_DIR, HUMAN_LABELS,
                       load_frozen_pillars, load_labels, load_theses)
 
-STATUSES = ("INTACT", "WEAKENING", "BROKEN")
+STATUSES = ("ON_TRACK", "TO_REVIEW", "INVALIDATED")
 
 
 # --- pure helpers (tested offline in scripts/check_run_eval.py) ----------------
@@ -82,9 +82,9 @@ def per_thesis(agent: dict, human: dict) -> dict:
 
 
 EXAMPLE_KINDS = (  # (title, judges' label, agent label)
-    ("Caught: judges BROKEN, Keystone BROKEN", "BROKEN", "BROKEN"),
-    ("Over-called: judges WEAKENING, Keystone BROKEN", "WEAKENING", "BROKEN"),
-    ("Missed: judges WEAKENING, Keystone INTACT", "WEAKENING", "INTACT"),
+    ("Caught: judges INVALIDATED, Keystone INVALIDATED", "INVALIDATED", "INVALIDATED"),
+    ("Over-called: judges TO_REVIEW, Keystone INVALIDATED", "TO_REVIEW", "INVALIDATED"),
+    ("Missed: judges TO_REVIEW, Keystone ON_TRACK", "TO_REVIEW", "ON_TRACK"),
 )
 
 
@@ -210,7 +210,7 @@ def run(split: str, run_name: str, budget: float, limit: int | None,
                  "agent": {
                      "agreement": metrics.agreement(a, h),
                      "status_agreement": status_agreement(a, h),
-                     "recall_on_broken": metrics.recall_on_broken(a, h),
+                     "recall_on_invalidated": metrics.recall_on_invalidated(a, h),
                      "false_alerts": metrics.false_alerts(a, h),
                      "alert_volume": metrics.alert_volume(a, n),
                      "abstention_rate": metrics.abstention_rate(a),
@@ -286,7 +286,7 @@ def _num(x, digits: int = 2) -> str:
 # What each failure category means, in plain words, for the failure log in results.md.
 FAILURE_MEANING = {
     "unverified_quote": "a quote the code could not find in the filing it cites",
-    "missed_break": "the judges said broken and Keystone did not even say weakening",
+    "missed_invalidation": "the judges said invalidated and Keystone did not even say to review",
     "false_alert": "a rating change the judges did not make",
     "routing_miss": "a pillar with news that Keystone never read the filing for",
     "over_abstention": "Keystone answered uncertain or no news where the judges gave a rating",
@@ -304,11 +304,11 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
     a = m["agent"]
     judges, keystone = m["label_counts"]["human"], m["label_counts"]["agent"]
     n_checks = sum(judges.values())
-    # The BROKEN calls in both directions: the judges' BROKEN checks Keystone also called
-    # BROKEN, and Keystone's BROKEN calls the judges did not make.
-    n_judges_broken = a["recall_on_broken"]["n_broken"]
-    both_broken = round((a["recall_on_broken"]["strict"] or 0) * n_judges_broken)
-    at_least_weakening = round((a["recall_on_broken"]["lenient"] or 0) * n_judges_broken)
+    # The INVALIDATED calls in both directions: the judges' INVALIDATED checks Keystone also called
+    # INVALIDATED, and Keystone's INVALIDATED calls the judges did not make.
+    n_judges_invalidated = a["recall_on_invalidated"]["n_invalidated"]
+    both_invalidated = round((a["recall_on_invalidated"]["strict"] or 0) * n_judges_invalidated)
+    at_least_to_review = round((a["recall_on_invalidated"]["lenient"] or 0) * n_judges_invalidated)
     quotes = a["quote_verification"]
     rows = [  # (question, Keystone's figure)
         ("Checks where Keystone gave the judges' answer",
@@ -317,11 +317,11 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
         ("Same count, keeping each pillar's last rating through quiet quarters",
          _of(a["status_agreement"]["agreement"], a["status_agreement"]["n"])),
         ("Kappa for that count", _num(a["status_agreement"]["kappa"])),
-        ("Checks the judges called BROKEN", str(n_judges_broken)),
-        ("...of which Keystone also said BROKEN", str(both_broken)),
-        ("...of which Keystone said at least WEAKENING", str(at_least_weakening)),
-        ("Checks Keystone called BROKEN", str(keystone.get("BROKEN", 0))),
-        ("...of which the judges did not (extra flags)", str(keystone.get("BROKEN", 0) - both_broken)),
+        ("Checks the judges called INVALIDATED", str(n_judges_invalidated)),
+        ("...of which Keystone also said INVALIDATED", str(both_invalidated)),
+        ("...of which Keystone said at least TO_REVIEW", str(at_least_to_review)),
+        ("Checks Keystone called INVALIDATED", str(keystone.get("INVALIDATED", 0))),
+        ("...of which the judges did not (extra flags)", str(keystone.get("INVALIDATED", 0) - both_invalidated)),
         ("Rating changes per company per quarter", _num(a["alert_volume"]["per_position_quarter"])),
         ("...of which the judges made no such change", _num(a["false_alerts"]["false_per_position_quarter"])),
         ("Checks Keystone answered UNCERTAIN", _of(a["abstention_rate"], n_checks)),
@@ -360,10 +360,10 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
         "",
         "## Keystone against the AI judges",
         "",
-        f"{n_checks} checks. The judges said INTACT {judges.get('INTACT', 0)} times, WEAKENING "
-        f"{judges.get('WEAKENING', 0)}, BROKEN {judges.get('BROKEN', 0)} and NO_NEW_EVIDENCE "
-        f"{judges.get('NO_NEW_EVIDENCE', 0)}. Keystone said INTACT {keystone.get('INTACT', 0)} times, WEAKENING "
-        f"{keystone.get('WEAKENING', 0)}, BROKEN {keystone.get('BROKEN', 0)}, NO_NEW_EVIDENCE "
+        f"{n_checks} checks. The judges said ON_TRACK {judges.get('ON_TRACK', 0)} times, TO_REVIEW "
+        f"{judges.get('TO_REVIEW', 0)}, INVALIDATED {judges.get('INVALIDATED', 0)} and NO_NEW_EVIDENCE "
+        f"{judges.get('NO_NEW_EVIDENCE', 0)}. Keystone said ON_TRACK {keystone.get('ON_TRACK', 0)} times, TO_REVIEW "
+        f"{keystone.get('TO_REVIEW', 0)}, INVALIDATED {keystone.get('INVALIDATED', 0)}, NO_NEW_EVIDENCE "
         f"{keystone.get('NO_NEW_EVIDENCE', 0)} and UNCERTAIN {keystone.get('UNCERTAIN', 0)}.",
         "",
         "| Question | Keystone |",
@@ -372,14 +372,14 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
         "",
         "How to read it:",
         "",
-        "- A match means Keystone and the judges gave the same answer for a check: INTACT, WEAKENING, BROKEN "
+        "- A match means Keystone and the judges gave the same answer for a check: ON_TRACK, TO_REVIEW, INVALIDATED "
         "or NO_NEW_EVIDENCE.",
         "- Kappa removes the agreement two raters would reach by luck, given how often each answer appears.",
         "- Quiet quarters are quarters where a rater has nothing new to say about a pillar (NO_NEW_EVIDENCE or "
         "UNCERTAIN). The \"last rating\" rows keep the pillar's previous rating there instead of counting the "
         "quiet answer.",
-        "- The BROKEN rows read in both directions: how many of the judges' BROKEN checks Keystone also called "
-        "BROKEN, and how many of Keystone's BROKEN calls the judges did not make.",
+        "- The INVALIDATED rows read in both directions: how many of the judges' INVALIDATED checks Keystone also called "
+        "INVALIDATED, and how many of Keystone's INVALIDATED calls the judges did not make.",
         "- Rating changes are counted once per pillar per quarter, over every company and quarter scored. The "
         "row under it counts the changes the judges did not make that quarter.",
         "- A quote found in the filing shows the evidence is real. It does not show that the quote supports "

@@ -129,9 +129,9 @@ Eval harness. Runs the agent over labeled theses and writes a results report plu
 | Retrieval | Section-level keyword ranking over cached sections in SQLite. | Vector DB, embeddings | Filings per company per year are few; keyword ranking over sections is enough and buildable in a day. The brief examples rule out a vector DB. |
 | When it searches | When a criterion compares to a prior period, or the current filing mentions a pillar topic without the number needed, the prompt tells it to fetch the prior filing's matching section. | Always fetch prior quarter | Fetching only when needed keeps cost down and makes tool use a visible decision we can evaluate. |
 | When it abstains | NO_NEW_EVIDENCE when routed sections contain nothing that bears on either criterion, or only repeat facts already assessed. UNCERTAIN when evidence exists but conflicts, a needed number is missing after search, or every quote fails verification. | Force a status every time | Forced answers are the main source of false alerts. Abstaining keeps the prior status. |
-| When it self-checks | One extra strong-model call re-checks the verdict before it is applied (`selfcheck.py`, replacing `needs_review = 1`) if: verdict BROKEN; any status change at low confidence; UNCERTAIN on the same pillar in two consecutive touching filings; a quote failed verification; a 10-K or 10-Q fell back to chunk parsing. | Analyst review queue (the original design) | No rating waits for a person to judge it, and a self-check costs about $0.07. Rule set lives in `state.check_reasons`. |
-| Status update rules | Initial status INTACT at approval `[ASSUMPTION]`. INTACT/WEAKENING/BROKEN verdicts set status; NO_NEW_EVIDENCE and UNCERTAIN carry status forward. A jump from BROKEN to INTACT requires high confidence, otherwise status becomes WEAKENING. | Model sets status directly | The hysteresis rule limits flip-flop alerts. |
-| State | Append-only `status_history` per pillar per filing; `assessments` keep raw and final verdict. Last two assessments are fed back to the assessor. | Keep only current status | History is needed for the card ("was INTACT"), for "repeat evidence" detection and for evaluation. |
+| When it self-checks | One extra strong-model call re-checks the verdict before it is applied (`selfcheck.py`, replacing `needs_review = 1`) if: verdict INVALIDATED; any status change at low confidence; UNCERTAIN on the same pillar in two consecutive touching filings; a quote failed verification; a 10-K or 10-Q fell back to chunk parsing. | Analyst review queue (the original design) | No rating waits for a person to judge it, and a self-check costs about $0.07. Rule set lives in `state.check_reasons`. |
+| Status update rules | Initial status ON_TRACK at approval `[ASSUMPTION]`. ON_TRACK/TO_REVIEW/INVALIDATED verdicts set status; NO_NEW_EVIDENCE and UNCERTAIN carry status forward. A jump from INVALIDATED to ON_TRACK requires high confidence, otherwise status becomes TO_REVIEW. | Model sets status directly | The hysteresis rule limits flip-flop alerts. |
+| State | Append-only `status_history` per pillar per filing; `assessments` keep raw and final verdict. Last two assessments are fed back to the assessor. | Keep only current status | History is needed for the card ("was ON_TRACK"), for "repeat evidence" detection and for evaluation. |
 | Location in citations | Section title + paragraph number (e.g. "10-Q Part II Item 2, para 3"). | Page numbers as in the example card | EDGAR HTML has no reliable page numbers. Paragraph numbers are computed from the verified quote offset, so they are exact. |
 | Storage | SQLite via `sqlite3` + pydantic models. | JSON files; Postgres | One file, SQL joins for eval, no server. |
 
@@ -177,7 +177,7 @@ Rules:
    filing: a reported number moving in a direction, a disclosed decision, a new or
    removed disclosure. Use thresholds only if the thesis states them. Do not invent
    numbers.
-3. Pillars must not overlap. If two beliefs would be confirmed or broken by the
+3. Pillars must not overlap. If two beliefs would be confirmed or invalidated by the
    same disclosure, merge them.
 4. Use the thesis author's own reasoning. Do not add beliefs the author did not
    state or clearly imply.
@@ -251,7 +251,7 @@ Output schema (`submit_assessment` input):
 ```json
 {
   "pillar_id": "P2",
-  "verdict": "INTACT | WEAKENING | BROKEN | NO_NEW_EVIDENCE | UNCERTAIN",
+  "verdict": "ON_TRACK | TO_REVIEW | INVALIDATED | NO_NEW_EVIDENCE | UNCERTAIN",
   "confidence": "high | medium | low",
   "criteria_met": "confirms_if | breaks_if | neither | both",
   "rationale": "string, max 80 words",
@@ -271,10 +271,10 @@ about this company from other sources, including events after {as_of}. If you
 find yourself relying on outside knowledge, choose UNCERTAIN.
 
 Verdicts:
-- INTACT: the new filing contains evidence that meets confirms_if.
-- WEAKENING: evidence moves toward breaks_if without meeting it, or confirms_if is
+- ON_TRACK: the new filing contains evidence that meets confirms_if.
+- TO_REVIEW: evidence moves toward breaks_if without meeting it, or confirms_if is
   no longer met but breaks_if is not met either.
-- BROKEN: the filing contains evidence that meets breaks_if.
+- INVALIDATED: the filing contains evidence that meets breaks_if.
 - NO_NEW_EVIDENCE: nothing in this filing bears on either criterion, or it only
   repeats facts already covered in the prior assessments shown below.
 - UNCERTAIN: relevant evidence exists but it conflicts, or a number you need is
@@ -467,8 +467,8 @@ CREATE TABLE IF NOT EXISTS failures (
 from typing import Literal
 from pydantic import BaseModel, Field
 
-Verdict = Literal["INTACT", "WEAKENING", "BROKEN", "NO_NEW_EVIDENCE", "UNCERTAIN"]
-Status = Literal["INTACT", "WEAKENING", "BROKEN"]
+Verdict = Literal["ON_TRACK", "TO_REVIEW", "INVALIDATED", "NO_NEW_EVIDENCE", "UNCERTAIN"]
+Status = Literal["ON_TRACK", "TO_REVIEW", "INVALIDATED"]
 
 class Pillar(BaseModel):
     pillar_id: str
@@ -657,13 +657,13 @@ def assess(conn, thesis_row, pillar: Pillar, current_status: str,
 def current_status(conn, pillar_uid: str, run_id: str) -> str: ...
 def apply_assessment(conn, pillar_uid: str, a: Assessment, vq: list[VerifiedQuote],
                      filing: FilingRecord, run_id: str, parse_quality: str) -> dict:
-    """1) If verdict in {INTACT,WEAKENING,BROKEN} and no quote verified -> UNCERTAIN.
-    2) Status rules from section 4.1 (carry forward, BROKEN->INTACT hysteresis).
+    """1) If verdict in {ON_TRACK,TO_REVIEW,INVALIDATED} and no quote verified -> UNCERTAIN.
+    2) Status rules from section 4.1 (carry forward, INVALIDATED->ON_TRACK hysteresis).
     3) Write assessment, quotes, status_history. 4) Alert on change only (weak verdicts
     were self-checked before this call). Returns {'old','new','alert_id'|None}."""
 def card_line(pillar_id: str, old: str, new: str, filing: FilingRecord,
               vq: VerifiedQuote, section_title: str, confidence: str) -> str:
-    """'P2 BROKEN (was INTACT). 10-Q filed 2024-05-02, Part II Item 2, para 3:
+    """'P2 INVALIDATED (was ON_TRACK). 10-Q filed 2024-05-02, Part II Item 2, para 3:
     "<quote>". Confidence: high. Suggested action: review position.'"""
 ```
 
@@ -677,7 +677,7 @@ def run_timeline(conn, thesis_id: str, until: str, run_id: str) -> None:
     already processed for this run_id."""
 ```
 
-Card suggested actions (code): BROKEN → "Review position." WEAKENING → "Re-read thesis assumption before next filing." Review-only alert → "Read the cited section."
+Card suggested actions (code): INVALIDATED → "Review position." TO_REVIEW → "Re-read thesis assumption before next filing." Review-only alert → "Read the cited section."
 
 ---
 
@@ -687,7 +687,7 @@ Card suggested actions (code): BROKEN → "Review position." WEAKENING → "Re-r
 
 - `theses.jsonl`: `{thesis_id, ticker, thesis_date, window_end, text_path, split, mask_terms}`. Split: 1 thesis `dev` (prompt iteration only), 5 `test` `[ASSUMPTION: 6 theses available]`.
 - `pillars_frozen.jsonl`: approved pillars per thesis plus `baseline_keywords` written by a human (a second keyword list; `scripts/label_jury.py` uses it to pick the judges' excerpts). Frozen in block 1 today; labels and all runs use these, so later prompt changes cannot invalidate labels.
-- `labels_<labeler>.csv`: `thesis_id, pillar_id, quarter, label, evidence_accession, evidence_note, minutes_spent`. `quarter` is Q1 to Q4, consecutive 3-month windows starting at the thesis date. `label` is one of INTACT, WEAKENING, BROKEN, NO_NEW_EVIDENCE: the pillar's state judged from that quarter's filings, or NO_NEW_EVIDENCE if nothing in the quarter bears on it.
+- `labels_<labeler>.csv`: `thesis_id, pillar_id, quarter, label, evidence_accession, evidence_note, minutes_spent`. `quarter` is Q1 to Q4, consecutive 3-month windows starting at the thesis date. `label` is one of ON_TRACK, TO_REVIEW, INVALIDATED, NO_NEW_EVIDENCE: the pillar's state judged from that quarter's filings, or NO_NEW_EVIDENCE if nothing in the quarter bears on it.
 - `labelers.csv`: `labeler, thesis_id, knew_outcome (Y/N)`.
 - `labels_final.csv` and `disagreements.csv`: `thesis_id, pillar_id, quarter, label_a, label_b, final, reason`.
 
@@ -711,7 +711,7 @@ The agent runs per filing; labels are per quarter. Agent quarter label: if every
 |---|---|
 | Agreement | share of pillar-quarters where agent label = final human label; also Cohen's kappa |
 | Confusion matrix | 4 human classes × 5 agent classes (adds UNCERTAIN) |
-| Recall on BROKEN | strict: agent BROKEN / human BROKEN; lenient: agent BROKEN or WEAKENING / human BROKEN |
+| Recall on INVALIDATED | strict: agent INVALIDATED / human INVALIDATED; lenient: agent INVALIDATED or TO_REVIEW / human INVALIDATED |
 | Quote verification | verified quotes / all quotes, split into exact and normalized |
 | False alerts per position per quarter | agent status changes in quarters where the human status (NNE carries forward) did not change to the same value, divided by positions × quarters |
 | Alert volume | alerts per position per quarter |
@@ -727,7 +727,7 @@ Results: all `[__]` until the block 4 test run.
 | Category | Detection | Recorded |
 |---|---|---|
 | unverified_quote | `verify.py` match_type = none | auto, per quote |
-| missed_break | human BROKEN, agent not BROKEN/WEAKENING | auto, per pillar-quarter |
+| missed_invalidation | human INVALIDATED, agent not INVALIDATED/TO_REVIEW | auto, per pillar-quarter |
 | false_alert | agent status change not matched by human change | auto |
 | routing_miss | human new evidence, pillar never routed in quarter | auto |
 | over_abstention | agent UNCERTAIN or NNE where human labeled a status with evidence | auto |
@@ -776,21 +776,21 @@ One app, `app/streamlit_app.py`, with sidebar pages.
 [3. Positions]  as-of [2024-06-30]  (Run monitor to date)
 +-------+--------+-----------+-----------+-----------------+
 | Ticker| Worst  | Changes   | Review    | Last filing     |
-| XYZ   | BROKEN | 2         | 1         | 10-Q 2024-05-02 |
-| ABC   | INTACT | 0         | 0         | 8-K 2024-06-11  |
+| XYZ   | INVALIDATED | 2         | 1         | 10-Q 2024-05-02 |
+| ABC   | ON_TRACK | 0         | 0         | 8-K 2024-06-11  |
 +-------+--------+-----------+-----------+-----------------+
 Status card: XYZ
-  P1 INTACT      Revenue mix shifting to recurring     [history v]
-  P2 BROKEN (was INTACT). 10-Q filed 2024-05-02, Part II Item 2,
+  P1 ON_TRACK      Revenue mix shifting to recurring     [history v]
+  P2 INVALIDATED (was ON_TRACK). 10-Q filed 2024-05-02, Part II Item 2,
      para 3: "..."  Confidence: high. Suggested action: review position.
-  P3 WEAKENING   ...
+  P3 TO_REVIEW   ...
   P4 NO NEW EVIDENCE since 2024-02-20
   [timeline: Q1 I I I I | Q2 I W I I | Q3 I B W I ...]
 
 [4. Alerts]
 +------------+--------+------+--------------------+----------------+
 | Date       | Ticker | Pill.| Change             | Feedback       |
-| 2024-05-02 | XYZ    | P2   | INTACT -> BROKEN * | (agree)(disag.)|
+| 2024-05-02 | XYZ    | P2   | ON_TRACK -> INVALIDATED * | (agree)(disag.)|
 | 2024-03-01 | XYZ    | P3   | review: uncertain  | (agree)(disag.)|
 +------------+--------+------+--------------------+----------------+
 * needs review. Click row: rationale, all quotes, tool trace.
@@ -889,7 +889,7 @@ reports/*/per_item.csv
 An agent that tracks whether an investment thesis still holds. An analyst pastes a
 thesis; the agent splits it into 3 to 5 testable pillars, which the analyst
 approves. On each new SEC filing, the agent decides which pillars the filing
-touches, gathers evidence, rates each pillar INTACT / WEAKENING / BROKEN /
+touches, gathers evidence, rates each pillar ON_TRACK / TO_REVIEW / INVALIDATED /
 NO NEW EVIDENCE / UNCERTAIN with exact quotes, and alerts only on status changes.
 
 Course project, MIT 15.071 The AI Edge, Fall 2026.
@@ -945,7 +945,7 @@ Writes `reports/<run>/results.md`.
 | Metric (test split) | Agent |
 |---|---|
 | Agreement with labels | [__] |
-| Recall on BROKEN (strict / lenient) | [__] / [__] |
+| Recall on INVALIDATED (strict / lenient) | [__] / [__] |
 | Quotes verified word for word | [__] |
 | False alerts per position-quarter | [__] |
 | Alerts per position-quarter | [__] |
@@ -1032,7 +1032,7 @@ Everything is built, evaluated and submitted today. Blocks run in order; A and B
 | Thoughtful choices: models, prompts, knowledge sources, tools, agent behavior | Section 4 table, prompts in `prompts.py` | Fully |
 | Rigorous evaluation with sample inputs and outputs | `eval/run_eval.py`, `reports/<run>/per_item.csv`, labeled dataset | Fully |
 | Successful outcomes and failure modes | `results.md` examples section, `failures.csv` with 10 categories | Fully |
-| Practical impact of workflow augmentation | Alert volume, false alerts, recall on BROKEN, cost and latency per filing, pillar acceptance rate; argued in slides | Partly (measured on historical replay only, no live users) |
+| Practical impact of workflow augmentation | Alert volume, false alerts, recall on INVALIDATED, cost and latency per filing, pillar acceptance rate; argued in slides | Partly (measured on historical replay only, no live users) |
 | Pathways to implementation, adoption, change management | Human control points (approval, feedback), escalation queue, alert-volume metric, README limitations; full argument in slides | Partly (the repo supplies the evidence, the slides make the case) |
 | Understanding of value vs existing process | Argued in `docs/details.md` (the problem, impact); not measured against existing tools | Partly |
 | Requirements for deployment and adoption | README setup, SEC access rules, cost per filing from `llm_calls` | Partly (no production daily poller; documented as next step) |
@@ -1052,8 +1052,8 @@ These were open during the build. Each is now settled; the outcome follows the o
 1. Assess model: kept Opus 5.5. Run v1 cost $21.33 for 5 theses; Sonnet is a recommendation in reports/v1/results.md.
 2. Evaluation unit: pillar × quarter.
 3. Quarters: 3-month windows from the thesis date.
-4. Initial status: INTACT at approval.
-5. BROKEN → INTACT hysteresis: on. BROKEN steps down to WEAKENING unless the assessor is highly confident.
+4. Initial status: ON_TRACK at approval.
+5. INVALIDATED → ON_TRACK hysteresis: on. INVALIDATED steps down to TO_REVIEW unless the assessor is highly confident.
 6. Router backstop: 3 keyword hits (BACKSTOP_HITS in route.py).
 7. Citations: section and paragraph.
 8. XBRL numbers: not used as evidence; quotes come from filing text only.

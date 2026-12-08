@@ -12,7 +12,7 @@ python -m eval.run_eval --split test --run-name v1 [--budget 30] [--limit N]
 2. Ingests a thesis's filings if none are stored for its window.
 3. Runs `monitor.run_timeline` per thesis to `window_end` under run id `eval-<run-name>`. Reruns resume where they stopped. One USD cap covers the whole run (default $30). A thesis that does not finish is reported as incomplete, never silently scored as finished. With `--budget 0` no model is called and the report is rewritten from the database.
 4. Agent quarter labels come from `metrics.agent_quarter_labels`. A pillar-quarter the agent never assessed is NO_NEW_EVIDENCE (spec section 7).
-5. Metrics: raw agreement and kappa; **status agreement**, where NO_NEW_EVIDENCE and UNCERTAIN carry the previous status forward (added because the jury almost never says NO_NEW_EVIDENCE); confusion matrix; recall on BROKEN; false alerts; alert volume; abstention, routing recall, quote verification, cost and latency. Also pillar acceptance.
+5. Metrics: raw agreement and kappa; **status agreement**, where NO_NEW_EVIDENCE and UNCERTAIN carry the previous status forward (added because the jury almost never says NO_NEW_EVIDENCE); confusion matrix; recall on INVALIDATED; false alerts; alert volume; abstention, routing recall, quote verification, cost and latency. Also pillar acceptance.
 6. Failure log via `failures.detect_all`. Its earlier automatic findings for the same run are replaced, so a rerun doesn't double count.
 7. Writes `reports/<run-name>/`: `results.md`, `metrics.json`, `confusion.csv`, `per_item.csv`, `failures.csv`. The first three are committed for run v1. `per_item.csv` and `failures.csv` stay local, because they tie rows and quotes to the private pillars.
 

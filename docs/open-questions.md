@@ -46,7 +46,7 @@ The team agreed a list of changes on Dec 7. Where each one ended up:
 | 13 | Limitation: filings drafted to mislead AI tools | Added to README and details |
 | 14 | Raw `**` markdown in the demo | Fixed |
 | 15 | One card per pillar per day, naming both sources | Built, demo |
-| 16 | Over-calling of "broken" | Open. The proposed fix is in `docs/details.md` |
+| 16 | Over-calling of "invalidated" | Open. The proposed fix is in `docs/details.md` |
 | 17 | "Add a finding Keystone missed" | Built, demo |
 
 Also added: a source preview for every quote (`preview.py`) and an "Ask Keystone" assistant in the demo, which answers from the replayed data without a model call.
@@ -55,7 +55,7 @@ Changed on Dec 8: the agent re-checks weak ratings itself (`selfcheck.py`, `docs
 
 ## Open items
 
-- Over-calling of BROKEN (item 16): require the comparison the pillar's breaks-if test asks for, and treat falling short of a target as WEAKENING. Then rerun the evaluation.
+- Over-calling of INVALIDATED (item 16): require the comparison the pillar's breaks-if test asks for, and treat falling short of a target as TO_REVIEW. Then rerun the evaluation.
 - How to evaluate Keystone without human labels (item 7): label at least one thesis by hand to measure the AI jury.
 - Evaluate the self-check: rerun the evaluation as v2 (`python -m eval.run_eval --split test --run-name v2 --budget 30`, about $24).
 - Run the notable items on the demo positions and judge whether they are useful or noisy.

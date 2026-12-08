@@ -11,7 +11,7 @@ import sys
 from thesis_monitor.config import REPO_ROOT
 
 OUT = REPO_ROOT / "docs" / "img" / "results_by_status.svg"
-STATUSES = [("BROKEN", "Invalidated"), ("WEAKENING", "To review"), ("INTACT", "On track")]
+STATUSES = [("INVALIDATED", "Invalidated"), ("TO_REVIEW", "To review"), ("ON_TRACK", "On track")]
 SERIES = [("human", "AI judges", "#257de0"), ("agent", "Keystone", "#f47230")]
 INK, MUTED, GRID = "#191919", "#666666", "#e6e6e6"
 W, H = 720, 420

@@ -6,7 +6,7 @@ Keystone assesses every new SEC filing against an investment thesis and re-check
 
 Keystone started under the working name Thesis Monitor, and the code still uses it: the repo is `thesis-monitor` and the Python package is `thesis_monitor`.
 
-An analyst pastes a thesis. The agent splits it into 3 to 5 beliefs that a filing can check, called pillars, and the analyst approves or edits them. Then, for each new SEC filing, the agent decides which pillars the filing touches, reads the relevant sections, and rates each pillar INTACT, WEAKENING or BROKEN. Every rating cites exact quotes from the filing. Weak ratings are re-checked by the agent before they count. The analyst clicks through the critical updates (the status changes), agrees or disagrees, adds a few words and logs any decision. Every entry is kept in one format, so the fund's view of each thesis stays in one place.
+An analyst pastes a thesis. The agent splits it into 3 to 5 beliefs that a filing can check, called pillars, and the analyst approves or edits them. Then, for each new SEC filing, the agent decides which pillars the filing touches, reads the relevant sections, and rates each pillar ON_TRACK, TO_REVIEW or INVALIDATED. Every rating cites exact quotes from the filing. Weak ratings are re-checked by the agent before they count. The analyst clicks through the critical updates (the status changes), agrees or disagrees, adds a few words and logs any decision. Every entry is kept in one format, so the fund's view of each thesis stays in one place.
 
 Course project, MIT 15.071 The AI Edge, Fall 2026. Built on public data only (SEC EDGAR).
 
@@ -16,7 +16,7 @@ We replayed a year of real filings for 5 companies and checked each company's 4 
 
 ## The problem
 
-Assessing what each new filing means for the thesis is manual. For every filing the analyst finds the relevant passages, sets them against earlier filings, the model and past notes, and judges what they mean for each reason the fund owns the stock. A buy-side analyst covers 20 to 40 names (FieldSignal 2026), and in earnings season several of them report on the same day, when attention runs thinnest (Hirshleifer, Lim and Teoh 2009).
+Assessing what each new filing means for the thesis is manual. For every filing the analyst finds the relevant passages, sets them against earlier filings, the model and past notes, and judges what they mean for each pillar of the thesis. A buy-side analyst covers 20 to 40 names (FieldSignal 2026), and in earnings season several of them report on the same day, when attention runs thinnest (Hirshleifer, Lim and Teoh 2009).
 
 The filings are long and growing: the median 10-K doubled to about 50,000 words between 1996 and 2013 (Dyer, Lang and Stice-Lawrence 2017). The qualitative read matters most. Changes in the wording of 10-Ks and 10-Qs, above all in the risk factors, predict future earnings and even bankruptcies, yet markets are slow to absorb them (Cohen, Malloy and Nguyen 2020). These studies measure market prices, not individual analysts, so we do not claim that analysts miss these changes. They show that the filing-to-filing read is the hardest and most valuable part of the work.
 
@@ -30,7 +30,7 @@ What the analyst concludes then ends up in Word notes, emails, model comments or
 2. Approve. The analyst edits, approves or rejects each pillar. Nothing is monitored before this.
 3. Fetch and split. Download each new filing from EDGAR and split it into sections (code).
 4. Route. Decide which pillars the filing touches and which sections to read (Haiku).
-5. Assess. Rate each touched pillar INTACT, WEAKENING, BROKEN, NO_NEW_EVIDENCE or UNCERTAIN with 1 to 3 quotes, searching earlier filings when a comparison figure is missing (Opus, up to 4 tool calls).
+5. Assess. Rate each touched pillar ON_TRACK, TO_REVIEW, INVALIDATED, NO_NEW_EVIDENCE or UNCERTAIN with 1 to 3 quotes, searching earlier filings when a comparison figure is missing (Opus, up to 4 tool calls).
 6. Verify. Check every quote against the filing text (code).
 7. Self-check. When a rating is weak (see How it works), re-read the cited sections and keep or correct it before it is applied (Opus, one call).
 8. Update and alert. Apply the status rules and raise an alert card when a status changes (code).
@@ -59,8 +59,8 @@ Streamlit app and eval harness read SQLite.
 - Models read and judge: decompose, route, assess and self-check. Code fetches, parses, verifies quotes, tracks state and decides alerts.
 - Every filing read goes through `retrieval.py` with an `as_of` date. The assessor's tools get `cik` and `as_of` from code, so the model can't open a filing from after the one it is assessing. Two filings on the same day are ordered by accession number.
 - A status only moves on a quote that was found word for word (or after whitespace and punctuation normalization) in the filing being assessed. An unverified quote triggers a self-check instead.
-- BROKEN never flips straight back to INTACT unless the assessor is highly confident; otherwise it steps down to WEAKENING.
-- The agent re-checks a rating before applying it when the verdict is BROKEN, a status changes on low confidence, a pillar is UNCERTAIN twice in a row, a quote fails verification or is under 15 characters, or a 10-K/10-Q had to be parsed in chunks. The self-check (`selfcheck.py`) is one Opus call that sees the cited sections, the verdict, the quotes and the reasons it was flagged, and returns the rating to apply. It also sees any earlier section the verdict quoted and the prior assessments. A changed rating that is itself weak is held as UNCERTAIN, so two disagreeing weak answers move nothing. The outcome and the assessor's first answer are stored in the assessment's tool trace, and the outcome is shown on the alert card.
+- INVALIDATED never flips straight back to ON_TRACK unless the assessor is highly confident; otherwise it steps down to TO_REVIEW.
+- The agent re-checks a rating before applying it when the verdict is INVALIDATED, a status changes on low confidence, a pillar is UNCERTAIN twice in a row, a quote fails verification or is under 15 characters, or a 10-K/10-Q had to be parsed in chunks. The self-check (`selfcheck.py`) is one Opus call that sees the cited sections, the verdict, the quotes and the reasons it was flagged, and returns the rating to apply. It also sees any earlier section the verdict quoted and the prior assessments. A changed rating that is itself weak is held as UNCERTAIN, so two disagreeing weak answers move nothing. The outcome and the assessor's first answer are stored in the assessment's tool trace, and the outcome is shown on the alert card.
 - Each `run_timeline` call stops once it has spent $2 on the API (`--budget` raises it). The cap is checked between filings, so one filing can take a run slightly over. All state lives in one SQLite file, and every row carries a `run_id`, so interrupted runs resume where they stopped.
 - Keystone learns from the analyst. Agree, disagree, comments and logged decisions are stored, and the analyst's past rulings on a pillar go into the next assessment of that pillar. This is retrieval of past decisions, not fine-tuning.
 - Beyond the pillars, each 10-K and 10-Q is compared with the latest earlier one, and the risk-factor passages that were added, removed or reworded are listed. This is plain text comparison, with no model call. An optional step (`NOTABLE_ITEMS=1`) also lists other notable items in a filing that touch no pillar, such as a new CEO or a lawsuit, each with a verified quote. It is off by default and has not been run on real filings yet.
@@ -82,7 +82,7 @@ Alternatives we considered are in `docs/spec.md`, section 4.1.
 The prompts are in `thesis_monitor/prompts.py`. The choices that matter most:
 
 - The assessor gets the filing date and is told to ignore anything it knows about later events, and to answer UNCERTAIN if it finds itself relying on outside knowledge.
-- Each verdict is defined against the pillar's own written tests: INTACT means the filing shows what would prove the pillar right, BROKEN means it shows what would prove it wrong.
+- Each verdict is defined against the pillar's own written tests: ON_TRACK means the filing shows what would prove the pillar right, INVALIDATED means it shows what would prove it wrong.
 - Every verdict except NO_NEW_EVIDENCE needs 1 to 3 quotes copied character for character, and confidence is high only when a quote states the fact directly.
 - The decompose prompt sticks to the author's own reasoning, invents no thresholds, and moves valuation, price targets and sentiment into untestable claims.
 - The router prompt says missing a relevant pillar is worse than including an extra one. As a backstop, code adds back any pillar whose keywords appear at least 3 times in a section the router left out.
@@ -143,20 +143,20 @@ The source theses are third-party write-ups and are not in the repo (`data/priva
 
 Real cases from run v1. Each quote was found word for word in the filing named; the Fortrea one is shortened here. More, with filing numbers, are in `reports/v1/results.md`.
 
-- Success. Etsy, second quarter after the thesis: the agent called BROKEN on "Consolidated GMS was $2.9 billion, down 2.1% year-over-year" from the earnings release, and the judges agreed. GMS is the value of goods sold on the marketplace.
-- Failure, over-call. Fortrea, first quarter: the agent called BROKEN on a bare table row ("Selling, general and administrative expenses ... | 78.9 | 70.7 | 237.7 | 216.5"). The judges said WEAKENING. The row shows costs rising but gives no growth rate or margin, the pattern behind four of the nine over-calls.
-- Failure, miss. GoDaddy, fourth quarter: the agent called INTACT because the company raised its revenue forecast ("representing year-over-year growth of 7% at the midpoint"). The judges said WEAKENING, because the raised forecast still falls short of the growth target the pillar sets.
+- Success. Etsy, second quarter after the thesis: the agent called INVALIDATED on "Consolidated GMS was $2.9 billion, down 2.1% year-over-year" from the earnings release, and the judges agreed. GMS is the value of goods sold on the marketplace.
+- Failure, over-call. Fortrea, first quarter: the agent called INVALIDATED on a bare table row ("Selling, general and administrative expenses ... | 78.9 | 70.7 | 237.7 | 216.5"). The judges said TO_REVIEW. The row shows costs rising but gives no growth rate or margin, the pattern behind four of the nine over-calls.
+- Failure, miss. GoDaddy, fourth quarter: the agent called ON_TRACK because the company raised its revenue forecast ("representing year-over-year growth of 7% at the midpoint"). The judges said TO_REVIEW, because the raised forecast still falls short of the growth target the pillar sets.
 - A worked example from public files only: `reports/demo/demo.md` runs our own Costco thesis through every step, from the proposed pillars to the three alert cards, with notes on each card.
 
 ### What went wrong and what we would change
 
 The full diagnosis is in `reports/v1/results.md`. In short:
 
-- The agent over-calls BROKEN. 9 of its 24 BROKEN calls were WEAKENING or INTACT for the judges, and over-calling is behind 11 of the 19 status changes the judges did not make. Four of the nine rest on a bare table row.
-- It sometimes reads direction instead of distance: a forecast that improves but still falls short of the pillar's target gets INTACT.
+- The agent over-calls INVALIDATED. 9 of its 24 INVALIDATED calls were TO_REVIEW or ON_TRACK for the judges, and over-calling is behind 11 of the 19 status changes the judges did not make. Four of the nine rest on a bare table row.
+- It sometimes reads direction instead of distance: a forecast that improves but still falls short of the pillar's target gets ON_TRACK.
 - It re-rates repeated evidence, such as a 10-Q restating the earnings release, which costs a second call and can move a status twice.
 
-What we would change first: make BROKEN require the comparison that the pillar's "what would prove it wrong" note asks for (a growth rate or margin, not a bare table row); tell the assessor that falling short of the target is WEAKENING; skip sections that repeat evidence already assessed; label at least one thesis by hand to measure the judges; rerun the eval to measure the self-check (about $24); and try Sonnet for assessment, since Opus is 99% of the cost. The self-check prompt already applies the first rule: a decline alone, or a table row with no growth rate, margin or share, is at most weakening. This is untested, and it may wrongly downgrade correct "broken" calls on pillars whose breaking test is itself a decline, for example a renewal rate falling below the prior quarter's.
+What we would change first: make INVALIDATED require the comparison that the pillar's "what would prove it wrong" note asks for (a growth rate or margin, not a bare table row); tell the assessor that falling short of the target is TO_REVIEW; skip sections that repeat evidence already assessed; label at least one thesis by hand to measure the judges; rerun the eval to measure the self-check (about $24); and try Sonnet for assessment, since Opus is 99% of the cost. The self-check prompt already applies the first rule: a decline alone, or a table row with no growth rate, margin or share, is at most to review. This is untested, and it may wrongly downgrade correct "invalidated" calls on pillars whose "prove it wrong" test is itself a decline, for example a renewal rate falling below the prior quarter's.
 
 ## Impact, deployment and adoption
 
@@ -171,7 +171,7 @@ What we would change first: make BROKEN require the comparison that the pillar's
 
 Time saved has not been measured, so we call it an expected benefit. Keystone does not replace the analyst's own reading of the filing where the analyst wants it.
 
-The drafts aren't clean yet. 19 of the agent's 27 status changes did not match the judges: in 15 the judges saw no change that quarter, and in 4 it changed to a different status. Most are over-called BROKENs (see the diagnosis in `reports/v1/results.md`). Fixing that comes before any rollout.
+The drafts aren't clean yet. 19 of the agent's 27 status changes did not match the judges: in 15 the judges saw no change that quarter, and in 4 it changed to a different status. Most are over-called INVALIDATED ratings (see the diagnosis in `reports/v1/results.md`). Fixing that comes before any rollout.
 
 On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-name book, and ran unattended. The self-check would add about $0.55 per position per year (39 extra calls on the v1 data, about $0.07 each). Model time averaged about 11 seconds per filing over all 318 filings, or about 50 seconds for each of the 70 filings where a pillar was assessed.
 
@@ -189,12 +189,12 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 
 - The analyst keeps the decision. Nothing is monitored until the analyst approves the pillars, and every alert asks the analyst to agree or disagree.
 - Start in shadow mode: one or two analysts, about ten positions, one quarter, alongside the existing quarterly thesis review. Compare what the agent flagged with what the review found.
-- Measure adoption with the agree rate on alerts, alerts per position per week, and how much earlier than the review a break was flagged. Expand only when the agree rate clears a bar the team sets in advance.
+- Measure adoption with the agree rate on alerts, alerts per position per week, and how much earlier than the review an invalidation was flagged. Expand only when the agree rate clears a bar the team sets in advance.
 - Every agree, disagree and comment is stored. The agree rate measures how often Keystone is right, disagreements show where the prompts need sharpening, and past rulings already flow into the assess prompt. These are also the human labels the eval lacks today.
 
 ### Risks
 
-- Over-trust. An analyst may stop reading filings the agent leaves at INTACT, but the agent misses evidence the router doesn't send it, and with an answer key from AI judges, its error rate against a human analyst is unknown.
+- Over-trust. An analyst may stop reading filings the agent leaves at ON_TRACK, but the agent misses evidence the router doesn't send it, and with an answer key from AI judges, its error rate against a human analyst is unknown.
 - Alert fatigue. At the current false-alert rate, analysts may learn to ignore cards before the over-calling is fixed.
 - Model drift. A model update can change verdicts, so pin model versions and rerun the eval before switching.
 - Flattering history. The models may know how these stocks did, so a historical replay can make the agent look better than it would on live filings.
@@ -283,6 +283,7 @@ Everything above runs from a fresh clone, and GitHub runs `pytest` and the offli
 - Plural keywords. Keyword matching is whole-token, so "repurchase" doesn't match "repurchases". The decompose prompt asks for both forms.
 - Section ranking in `retrieval.search_sections`. The spec ranks by query-term counts with title hits counted twice. The code keeps the double title weight but sorts by coverage (how many distinct query terms appear), then density (weighted hits divided by the square root of the section's length), then filing date. On Apple's 10-K/10-Q set, raw counts ranked the 10,987-word financial statements first for "share repurchase program" and left the ~280-word repurchase section out of the top three. Coverage and density put the repurchase sections first.
 - Parser fallback in `parser.split_sections`. The spec falls back to fixed-size chunks when a 10-K or 10-Q yields fewer than 3 sections. Two more cases now trigger it: every heading match is a row from the table of contents, or one section holds 90% or more of the words while over half the sections are under 25 words. Costco writes body headings as `Item 7-Management's Discussion`, with a dash, so the heading pattern (now accepting `.`, `-` and `:`) once matched only the contents table. That gave 21 stub sections plus one of 31,637 words, still reported as `ok`. A fallback triggers a self-check, so an honest fallback beats a wrong split. The most concentrated genuine 10-Q in the corpus holds 76% of its words in one section, well under the threshold.
+- Status names. Run v1, the judges' labels and the first version of the prompts used three other status names. They are now ON_TRACK, TO_REVIEW and INVALIDATED everywhere. The stored run and labels were relabelled with `scripts/migrate_terms.py`, and nothing was rerun, so the v1 numbers come from prompts that used the earlier names. Because the judges' prompt text changed, rerunning `scripts/label_jury.py` would ask for all 240 votes again (about $4) and would not reuse the saved ones.
 - Excerpt keywords. Each frozen pillar carries a second keyword list, stored as `baseline_keywords` (the name is from the first plan, which used them for a keyword tool that has since been removed). Today they have one use: with the pillar's own keywords, they pick the excerpts the judges read. The spec calls for writing them by hand. Claude drafted them from the proposed pillars, and the team approved them as drafted, with the pillars, before both were frozen. The drafts were checked against the eval filings for vocabulary only. Terms that never appear were dropped (GoDaddy reports "normalized EBITDA" and never writes "Adjusted EBITDA" or "Rule of 40").
 - Answer key from AI judges, with no human labels. The spec describes two independent human labels on all 96 checks (6 theses × 4 pillars × 4 quarters). Instead, `scripts/label_jury.py` has three `claude-sonnet-5-5` judges (a short seller, a portfolio manager and a forensic accountant) label the 80 test rows. Each judge sees the pillar and up to about 3,000 words of excerpts from that quarter's filings only, with company, brand and people names masked, and none of the agent's verdicts. The pillars and the keywords that pick the excerpts do come from the agent's decompose step, so the judges and the agent see similar evidence. Sonnet is used because the agent runs on Opus and Haiku. The label is the 2-of-3 or 3-of-3 vote, and every row had at least two judges agreeing. No human checked these labels, so the results measure how often the agent agrees with these judges, not with a human analyst. The three judges are one model with different prompts, so their mistakes are likely to overlap. Masking hides names but not every clue (brands like theScore BET stay), and excerpts are picked by keyword, so evidence that doesn't use those words can be missed. Details in `docs/jury_spec.md`.
 

@@ -53,9 +53,9 @@ def export() -> list[dict]:
                                " AND changed = 1 ORDER BY as_of, id", (run, p["pillar_uid"])).fetchall()
             verdicts = [r[0] for r in con.execute("SELECT verdict_final FROM assessments WHERE run_id = ? AND pillar_uid = ?", (run, p["pillar_uid"]))]
             pillars.append({"id": p["pillar_id"], "statement": p["statement"], "confirms": p["confirms_if"], "breaks": p["breaks_if"],
-                            "status": hist[-1]["new_status"] if hist else "INTACT",
+                            "status": hist[-1]["new_status"] if hist else "ON_TRACK",
                             "history": [{"date": h["as_of"], "from": h["old_status"], "to": h["new_status"], "form": forms.get(h["accession"], "")} for h in hist],
-                            "rated": sum(v in ("INTACT", "WEAKENING", "BROKEN") for v in verdicts),
+                            "rated": sum(v in ("ON_TRACK", "TO_REVIEW", "INVALIDATED") for v in verdicts),
                             "nne": sum(v == "NO_NEW_EVIDENCE" for v in verdicts), "checks": len(verdicts)})
         alerts = []
         for a in con.execute("SELECT a.* FROM alerts a JOIN pillars p ON p.pillar_uid = a.pillar_uid WHERE a.run_id = ? AND p.thesis_id = ?"

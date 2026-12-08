@@ -4,11 +4,11 @@ import uuid
 
 from thesis_monitor.schemas import Assessment, FilingRecord, VerifiedQuote
 
-INITIAL = "INTACT"  # spec open decision 4: status at approval
-MOVES = {"INTACT", "WEAKENING", "BROKEN"}  # verdicts that set status; the others carry it forward
-ACTIONS = {"BROKEN": "Review position.",
-           "WEAKENING": "Re-read thesis assumption before next filing.",
-           "INTACT": "No action needed."}
+INITIAL = "ON_TRACK"  # spec open decision 4: status at approval
+MOVES = {"ON_TRACK", "TO_REVIEW", "INVALIDATED"}  # verdicts that set status; the others carry it forward
+ACTIONS = {"INVALIDATED": "Review position.",
+           "TO_REVIEW": "Re-read thesis assumption before next filing.",
+           "ON_TRACK": "No action needed."}
 # A quote this short ("5%", "decline") is found in almost any filing, so it proves nothing.
 # 15 characters: the shortest quote in the v1 eval is 18 (a table row), so no result changes.
 MIN_QUOTE_CHARS = 15
@@ -22,7 +22,7 @@ def current_status(conn, pillar_uid: str, run_id: str) -> str:
 
 def card_line(pillar_id: str, old: str, new: str, filing: FilingRecord,
               vq: VerifiedQuote, section_title: str, confidence: str) -> str:
-    """'P2 BROKEN (was INTACT). 10-Q filed 2024-05-02, Part II Item 2, para 3:
+    """'P2 INVALIDATED (was ON_TRACK). 10-Q filed 2024-05-02, Part II Item 2, para 3:
     "<quote>". Confidence: high. Suggested action: review position.'"""
     para = f", para {vq.paragraph_no}" if vq.paragraph_no is not None else ""
     return (f"{pillar_id} {new} (was {old}). {filing.form} filed {filing.filing_date}, "
@@ -53,8 +53,8 @@ def _decide(conn, pillar_uid: str, a: Assessment, vq: list[VerifiedQuote],
     final = "UNCERTAIN" if a.verdict in MOVES and not verified else a.verdict
     old = current_status(conn, pillar_uid, run_id)
     new = final if final in MOVES else old
-    if old == "BROKEN" and new == "INTACT" and a.confidence != "high":
-        new = "WEAKENING"  # hysteresis: a recovery needs high confidence
+    if old == "INVALIDATED" and new == "ON_TRACK" and a.confidence != "high":
+        new = "TO_REVIEW"  # hysteresis: a recovery needs high confidence
     return {"found": found, "verified": verified, "final": final, "old": old, "new": new}
 
 
@@ -70,8 +70,8 @@ def check_reasons(conn, pillar_uid: str, a: Assessment, vq: list[VerifiedQuote],
                         " ORDER BY as_of DESC, created_at DESC, rowid DESC LIMIT 1",
                         (pillar_uid, run_id)).fetchone()
     reasons = []
-    if a.verdict == "BROKEN":  # the model's own call, even if rule 1 downgraded it
-        reasons.append("verdict BROKEN")
+    if a.verdict == "INVALIDATED":  # the model's own call, even if rule 1 downgraded it
+        reasons.append("verdict INVALIDATED")
     if d["new"] != d["old"] and a.confidence == "low":
         reasons.append("status change at low confidence")
     if d["final"] == "UNCERTAIN" and prev and prev["verdict_final"] == "UNCERTAIN":
@@ -87,8 +87,8 @@ def check_reasons(conn, pillar_uid: str, a: Assessment, vq: list[VerifiedQuote],
 
 def apply_assessment(conn, pillar_uid: str, a: Assessment, vq: list[VerifiedQuote],
                      filing: FilingRecord, run_id: str, parse_quality: str) -> dict:
-    """1) If verdict in {INTACT,WEAKENING,BROKEN} and no quote verified -> UNCERTAIN.
-    2) Status rules from section 4.1 (carry forward, BROKEN->INTACT hysteresis).
+    """1) If verdict in {ON_TRACK,TO_REVIEW,INVALIDATED} and no quote verified -> UNCERTAIN.
+    2) Status rules from section 4.1 (carry forward, INVALIDATED->ON_TRACK hysteresis).
     3) Write assessment, quotes, status_history. 4) Alert only on a status change.
     Returns {'old','new','alert_id'|None} plus 'assessment_id'. Commits, or rolls back
     on error. Filings must be applied in date order (monitor does this).
