@@ -5,6 +5,7 @@ import contextlib
 import io
 import json
 import os
+import re
 import sys
 from datetime import date
 from pathlib import Path
@@ -169,6 +170,12 @@ def page_positions():
         risk_factor_changes(t, as_of.isoformat())
 
 
+def md_text(text: str) -> str:
+    """Filing text shown through st.markdown: escape the characters Markdown would act on
+    ($ starts LaTeX, * and _ make italics, < starts HTML), so it reads exactly as filed."""
+    return re.sub(r"([\\`*_\[\]#$<>|~])", r"\\\1", text)
+
+
 def notable_items(t):
     """Item 10: other notable items per filing that touch no pillar. Filled only with NOTABLE_ITEMS=1."""
     notes = notable.notes_for(conn, t["thesis_id"], RUN_ID)
@@ -179,33 +186,40 @@ def notable_items(t):
     for n in notes:
         st.markdown(f"**{n['form']} filed {n['filing_date']}**")
         for it in n["items"]:
-            st.markdown(f"- {it['headline']}  \n  > {it['quote']}  \n  <small>{it['section']}, para {it['paragraph_no']}</small>",
+            # The headline comes from the model and the quote from the filing: escape both, so
+            # neither can inject HTML into the page.
+            st.markdown(f'<div style="margin:0 0 12px"><b>{html.escape(it["headline"])}</b>'
+                        f'<blockquote style="margin:4px 0">{html.escape(it["quote"])}</blockquote>'
+                        f'<small>{html.escape(it["section"])}, para {int(it["paragraph_no"] or 0)}</small></div>',
                         unsafe_allow_html=True)
 
 
 def risk_factor_changes(t, as_of: str):
-    """Item 11: what a 10-K/10-Q added, removed or reworded in its risk factors vs the previous one."""
+    """Item 11: what a 10-K/10-Q added, removed or reworded in its risk factors vs the latest earlier one."""
     from thesis_monitor import retrieval  # Workstream A
     periodic = [f for f in retrieval.filings_for(conn, t["cik"], as_of) if f.form in compare.FORMS]
     if not periodic:
         return
     st.subheader("What changed in the risk factors")
-    st.caption("Each 10-K and 10-Q against the previous one of the same type. Plain text comparison, no AI.")
+    st.caption("Each 10-K and 10-Q against the latest earlier 10-K or 10-Q, sentence by sentence. "
+               "Plain text comparison, no AI.")
     labels = {f"{f.form} filed {f.filing_date}": f for f in reversed(periodic)}
     f = labels[st.selectbox("Filing", list(labels), key="rf_for")]
     r = compare.compare_risk_factors(conn, t["cik"], f.accession, as_of=f.filing_date)
     if r is None:
-        st.info("Nothing to compare: no Risk Factors section here or in the previous filing of this type.")
+        st.info("Nothing to compare: no Risk Factors section here or in an earlier 10-K or 10-Q.")
         return
     st.markdown(f"Against the {r['prev_form']} filed {r['prev_date']}: **{r['n_added']} added, "
-                f"{r['n_removed']} removed, {r['n_reworded']} reworded** paragraphs.")
+                f"{r['n_removed']} removed, {r['n_reworded']} reworded** passages.")
+    if r["updates_only"]:
+        st.caption("This 10-Q only lists updates to the earlier risk factors, so nothing is shown as removed.")
     for p in r["added"]:
-        st.success(p, icon="➕")
+        st.success(md_text(p), icon="➕")
     for p in r["removed"]:
-        st.error(p, icon="➖")
+        st.error(md_text(p), icon="➖")
     for x in r["reworded"]:
-        with st.expander("Reworded: " + x["after"][:90] + "…"):
-            st.markdown(f"**Before:** {x['before']}\n\n**Now:** {x['after']}")
+        with st.expander("Reworded: " + md_text(x["after"][:90]) + "…"):
+            st.markdown(f"**Before:** {md_text(x['before'])}\n\n**Now:** {md_text(x['after'])}")
 
 
 def status_card(t):
