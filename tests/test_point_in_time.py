@@ -103,3 +103,21 @@ def test_same_day_later_section_is_excluded_from_search(conn):
         max_results=50, as_of_accession=TENQ,
     )
     assert all(h["section_id"].split(":")[0] != SAME_DAY_ACCESSION for h in hits)
+
+
+def test_mixed_submitter_days_flags_only_different_submitters():
+    from thesis_monitor.filings import mixed_submitter_days
+    from thesis_monitor.schemas import FilingRecord
+
+    def rec(acc, day):
+        return FilingRecord(accession=acc, cik="1", form="8-K", filing_date=day, primary_doc="x")
+
+    records = [
+        rec("0000320193-24-000081", "2024-05-03"),  # company files itself
+        rec("0001193125-24-000002", "2024-05-03"),  # filing agent, same day: order unknown
+        rec("0000320193-24-000069", "2024-05-02"),  # same submitter, same day: order is safe
+        rec("0000320193-24-000070", "2024-05-02"),
+    ]
+    assert mixed_submitter_days(records) == [
+        ("2024-05-03", "0000320193-24-000081", "0001193125-24-000002")
+    ]

@@ -15,11 +15,12 @@ from contextlib import closing  # noqa: E402
 
 from thesis_monitor.schemas import Assessment, FilingRecord, Route, Section, VerifiedQuote  # noqa: E402
 
+QUOTE = "Revenue grew 5% in the quarter."
 FILINGS = [FilingRecord(accession=a, cik="1", form=fm, filing_date=d, primary_doc="x") for a, fm, d in [
     ("acc-c", "10-Q", "2023-08-01"), ("acc-a", "8-K", "2023-05-25"), ("acc-b", "10-Q", "2023-05-25"),
     ("acc-early", "10-K", "2022-12-01"), ("acc-late", "10-Q", "2024-02-01")]]
 SECS = {f.accession: [Section(section_id=f"{f.accession}:MDA", accession=f.accession, form=f.form,
-                              filing_date=f.filing_date, code="MDA", title="MD&A", text="t", word_count=1)]
+                              filing_date=f.filing_date, code="MDA", title="MD&A", text=QUOTE, word_count=6)]
         for f in FILINGS}
 import thesis_monitor.retrieval as _R  # noqa: E402  real module; fake only the DB readers
 vars(_R).update(
@@ -54,7 +55,7 @@ def fake_assess(conn, thesis, p, current, filing, routed, run_id):
     if filing.accession == FAIL_ON:
         raise ValueError("boom")
     v = VERDICTS[filing.accession]
-    quotes = [] if v == "NO_NEW_EVIDENCE" else [{"section_id": routed[0].section_id, "text": "t"}]
+    quotes = [] if v == "NO_NEW_EVIDENCE" else [{"section_id": routed[0].section_id, "text": QUOTE}]
     return Assessment(pillar_id=p.pillar_id, verdict=v, confidence="high", criteria_met="neither",
                       rationale="r", quotes=quotes), [{"tool": "search_sections", "args": {}, "n_results": 2}]
 

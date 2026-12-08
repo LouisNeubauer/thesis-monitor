@@ -310,6 +310,23 @@ def download_filing(rec: FilingRecord) -> dict[str, Path]:
     return download_documents(rec.cik, rec.accession, rec.primary_doc, rec.form)
 
 
+def mixed_submitter_days(records: list[FilingRecord]) -> list[tuple[str, str, str]]:
+    """Same-day filing pairs sent by different submitters: [(date, accession, accession)].
+
+    Spec section 5 orders same-day filings by accession number. Its first 10 digits
+    name the submitter (the company or a filing agent), and each submitter numbers its
+    own filings in order, so the rule is only safe when both share that prefix.
+    ponytail: a warning, not a fix; storing EDGAR's acceptanceDateTime would settle the
+    order if this ever fires. None of the v1 eval's 27 same-day pairs trigger it.
+    """
+    by_day: dict[str, list[str]] = {}
+    for rec in records:
+        by_day.setdefault(rec.filing_date, []).append(rec.accession)
+    return [(day, a, b) for day, accs in sorted(by_day.items())
+            for i, a in enumerate(sorted(accs)) for b in sorted(accs)[i + 1:]
+            if a.split("-")[0] != b.split("-")[0]]
+
+
 def ingest(conn, ticker: str, start: str, end: str) -> int:
     """Fetch, parse and store every filing for a ticker in a date window.
 
@@ -324,6 +341,9 @@ def ingest(conn, ticker: str, start: str, end: str) -> int:
 
     cik, _company = resolve_cik(ticker)
     records = list_filings(cik, start, end)
+    for day, a, b in mixed_submitter_days(records):
+        print(f"WARNING {ticker}: {a} and {b} were both filed {day} by different submitters; "
+              "their same-day order (spec section 5) may be wrong.")
 
     for rec in records:
         paths = download_filing(rec)
