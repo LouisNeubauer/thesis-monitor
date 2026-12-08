@@ -1,6 +1,6 @@
 # Contributing to Keystone
 
-Keystone is complete as a course prototype (MIT 15.071, Fall 2026). Everything in the README is built and tested offline, and every pull request runs those tests on GitHub. The notable items have not been run on real filings yet. This file says how the code is organised, how to check a change, and how to get it merged. The README says what Keystone does; `docs/details.md` has the full write-up.
+Keystone is complete as a course prototype (MIT 15.071, Fall 2026). Everything in the README is built and tested offline, and every pull request runs those tests on GitHub. The notable items have been run once, on the six demo positions. This file says how the code is organised, how to check a change, and how to get it merged. The README says what Keystone does; `docs/details.md` has the full write-up.
 
 ## Setup
 
@@ -78,6 +78,6 @@ Rebuilding the demo page (`python -m scripts.build_demo_html`) and rerunning the
 Where the project stands is in `docs/open-questions.md` (decisions so far, and the open items). The main ones:
 
 - Keystone over-calls BROKEN (9 of its 24 BROKEN calls in run v1). The fix we would try first is in `docs/details.md`, "What went wrong and what we would change".
-- Other notable items (`NOTABLE_ITEMS=1`) are built and tested offline but have not been run on real filings.
+- Other notable items (`NOTABLE_ITEMS=1`) have been run once, on the six demo positions (`scripts/backfill_notable.py`). They repeat an open issue in every filing that mentions it; grouping repeats is the next step.
 - About a quarter of the reworded pairs in the risk-factor comparison are tiny edits (a comma, "European Union" to "E.U."). Hiding pairs above about 0.97 word similarity would remove them; it needs a demo rebuild.
-- No yearly thesis renewal. The demo shows a design for it, marked as not built.
+- No yearly thesis renewal. A design for it is still in the demo template but hidden.

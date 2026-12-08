@@ -56,7 +56,8 @@ def find_notable(filing, sections, pillars, run_id: str) -> list[dict]:
         pillars_block="\n".join(f"{p.pillar_id}: {p.statement}" for p in pillars),
         sections_block=_sections_block(sections))
     out = llm.call_structured("notable", config.MODEL_FAST, prompts.NOTABLE_SYSTEM, user,
-                              "submit_notable_items", NotableItems, run_id, max_tokens=1500)
+                              "submit_notable_items", NotableItems, run_id,
+                              max_tokens=8000)  # thinking counts against max_tokens; 1500 cut answers off
     by_id = {s.section_id: s for s in sections}
     kept = []
     for it in out.items:

@@ -21,9 +21,9 @@ each new filing, in date order:
 - Route picks the pillars a filing touches. Assess rates each one intact, weakening or broken, or reports no new evidence, with 1 to 3 quotes. Its tools can search earlier filings and its own earlier ratings, but never anything dated after the filing being assessed.
 - A status moves only on a quote found word for word in the filing. A card goes out when a status changes or a rating needs a human look. Every model call and its cost is logged. State lives in SQLite, and the analyst works in a Streamlit app.
 
-To see what the analyst sees without installing anything, open [`docs/demo/keystone.html`](docs/demo/keystone.html) in a browser (download it first, as GitHub shows the source). It replays our runs. In the demo the analyst can:
+To see what the analyst sees without installing anything, open [`docs/demo/keystone.html`](docs/demo/keystone.html) in a browser (download it first, as GitHub shows the source). It replays our runs, in two tabs (Inbox and Positions) with a step-by-step tutorial, and labels the statuses On track, At risk and Invalidated. In the demo the analyst can:
 
-- agree or disagree with each card, add a comment and log a decision (add, hold, trim, sell), and see an agree rate
+- agree or disagree with each card (a disagreement asks for the corrected status and a one-line reason), add a comment, and see an agree rate
 - switch to the PM view to comment and reply, with each comment tagged by role
 - show or hide the entries that need no review (they stay in the record, marked as not reviewed)
 - see one card per pillar per day, naming both sources when an earnings 8-K and a 10-Q or 10-K arrive together, and saying so when they point different ways
@@ -32,8 +32,9 @@ To see what the analyst sees without installing anything, open [`docs/demo/keyst
 - ask the "Ask Keystone" bubble about a position, a pillar or what needs review, with sources and buttons that open the right card (in the demo it answers from the replayed data, without a model call)
 - preview the source of a quote: a small window shows the filing text around it with the quote highlighted
 - see, on each position page, what changed in the risk factors of every 10-K and 10-Q
+- see other notable items in each filing that touch no pillar, such as a CEO change or a material weakness, each with its quote
 
-Comments, decisions and added findings are kept in the browser only. In deployment every entry would reach the fund's research management platform through its API.
+Feedback, comments and added findings are kept in the browser only. In deployment every entry would reach the fund's research management platform through its API.
 
 ## Results
 
@@ -59,7 +60,7 @@ The analyst starts from a drafted judgment with its evidence, not a blank page, 
 
 - Small test set, labelled by an AI jury with no human check.
 - The models may know how these stocks did later; point-in-time retrieval and the quote check reduce this but can't rule it out.
-- Filings only: no transcripts, news or prices. No yearly thesis renewal yet (the demo shows a design for it, marked as not built).
+- Filings only: no transcripts, news or prices. No yearly thesis renewal yet.
 - Companies may draft filings so that AI tools miss or play down bad news (Bloomberg Law 2026). Analysts still read the filings after going through Keystone and review every flag, and Keystone learns from their feedback and from the findings they add.
 - Keystone does not catch everything, and an analyst who trusts it too much could miss what its router never sent to be assessed.
 - Not investment advice. The analyst makes every decision.
