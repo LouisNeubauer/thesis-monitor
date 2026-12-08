@@ -82,10 +82,10 @@ def per_thesis(agent: dict, base: dict, human: dict) -> dict:
     return out
 
 
-EXAMPLE_KINDS = (  # (title, jury label, agent label)
-    ("Caught: jury BROKEN, agent BROKEN", "BROKEN", "BROKEN"),
-    ("Over-called: jury WEAKENING, agent BROKEN", "WEAKENING", "BROKEN"),
-    ("Missed: jury WEAKENING, agent INTACT", "WEAKENING", "INTACT"),
+EXAMPLE_KINDS = (  # (title, judges' label, agent label)
+    ("Caught: judges BROKEN, Keystone BROKEN", "BROKEN", "BROKEN"),
+    ("Over-called: judges WEAKENING, Keystone BROKEN", "WEAKENING", "BROKEN"),
+    ("Missed: judges WEAKENING, Keystone INTACT", "WEAKENING", "INTACT"),
 )
 
 
@@ -212,7 +212,7 @@ def run(split: str, run_name: str, budget: float, baseline_only: bool, limit: in
             sa = {k for k in assessed if k[0] in scored}
             n = len(scored)
             naive_alerts = sum(naive[tid]["alerts"] for tid in scored)
-            m = {"run_id": run_id, "split": split, "labels": "AI jury (labels_final.csv), no human check",
+            m = {"run_id": run_id, "split": split, "labels": "AI judges, labels_final.csv, no human check",
                  "scored_theses": sorted(scored),
                  "agent": None if baseline_only else {
                      "agreement": metrics.agreement(a, h),
@@ -300,72 +300,122 @@ def _num(x, digits: int = 2) -> str:
     return "n/a" if x is None else f"{x:.{digits}f}"
 
 
+# What each failure category means, in plain words, for the failure log in results.md.
+FAILURE_MEANING = {
+    "unverified_quote": "a quote the code could not find in the filing it cites",
+    "missed_break": "the judges said broken and Keystone did not even say weakening",
+    "false_alert": "a rating change the judges did not make",
+    "routing_miss": "a pillar with news that Keystone never read the filing for",
+    "over_abstention": "Keystone answered uncertain or no news where the judges gave a rating",
+    "hindsight_leakage": "a rationale that mentions a date after the filing (flagged automatically, sorted by hand)",
+    "parse_failure": "a filing that could not be split into sections cleanly",
+    "stale_evidence": "a quote that repeats one already used for the same pillar in an earlier filing",
+    "schema_error": "a model call that never returned valid output, even after a retry",
+    "wrong_criterion": "a rating judged against the wrong test (needs a manual review; none was done)",
+}
+
+
 def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
+    """The plain-language report. Keystone is graded against an answer key written by AI
+    judges, and compared with the keyword rule and with always answering INTACT."""
     a, b = m["agent"], m["baseline"]
-    rows = [
-        ("Agreement, raw labels", _pct, ("agreement", "agreement")),
-        ("Kappa, raw labels", _num, ("agreement", "kappa")),
-        ("Agreement, running status", _pct, ("status_agreement", "agreement")),
-        ("Kappa, running status", _num, ("status_agreement", "kappa")),
-        ("Recall on BROKEN, strict", _pct, ("recall_on_broken", "strict")),
-        ("Recall on BROKEN, lenient", _pct, ("recall_on_broken", "lenient")),
-        ("False alerts per position-quarter", _num, ("false_alerts", "false_per_position_quarter")),
-        ("Alerts per position-quarter", _num, ("alert_volume", "per_position_quarter")),
-        ("Abstention (UNCERTAIN share)", _pct, ("abstention_rate",)),
-        ("Routing recall", _pct, ("routing_recall", "recall")),
-        ("Quotes verified", _pct, ("quote_verification", "verified_rate")),
-    ]
     human_counts = m["label_counts"]["human"]
+    n_checks = sum(human_counts.values())
+    has_broken = human_counts.get("BROKEN", 0) > 0
+    # Always INTACT never moves and never says WEAKENING or BROKEN, so most of its column is fixed
+    # by definition; its agreement comes from how often the judges said INTACT.
+    always = {
+        "agreement": human_counts.get("INTACT", 0) / n_checks if n_checks else None,
+        "kappa": 0.0 if n_checks else None,
+        "status": _get(m, "always_intact", "status_agreement", "agreement"),
+        "status_kappa": _get(m, "always_intact", "status_agreement", "kappa"),
+        "caught": 0.0 if has_broken else None,
+        "per_quarter": 0.0,
+    }
+    rows = [  # (question, format, path into the Keystone/keyword metrics, always-INTACT value)
+        ("Checks where the tool gave the judges' answer", _pct, ("agreement", "agreement"), always["agreement"]),
+        ("Kappa: agreement beyond luck (0 = chance, 1 = perfect)", _num, ("agreement", "kappa"), always["kappa"]),
+        ("Same, keeping each pillar's last rating through quiet quarters", _pct,
+         ("status_agreement", "agreement"), always["status"]),
+        ("Kappa for that count", _num, ("status_agreement", "kappa"), always["status_kappa"]),
+        ("Broken pillars the tool called broken", _pct, ("recall_on_broken", "strict"), always["caught"]),
+        ("Broken pillars the tool called at least weakening", _pct, ("recall_on_broken", "lenient"), always["caught"]),
+        ("Rating changes per company per quarter", _num, ("alert_volume", "per_position_quarter"),
+         always["per_quarter"]),
+        ("...of which the judges made no such change (false alarms)", _num,
+         ("false_alerts", "false_per_position_quarter"), always["per_quarter"]),
+        ("Checks Keystone answered UNCERTAIN", _pct, ("abstention_rate",), None),
+        ("Checks with news where Keystone read the filing", _pct, ("routing_recall", "recall"), None),
+        ("Quotes found word for word in the filing they cite", _pct, ("quote_verification", "verified_rate"), None),
+    ]
     if a is None:
-        cost = "Baseline only: no model calls."
+        cost = "Keyword rule only: no model calls."
     else:
         totals = a["cost_and_latency"]["totals"]
-        cost = (f"${a['cost_usd']:.2f} over {totals.get('calls', 0)} model calls and {totals.get('filings', 0)} "
-                f"filings ({_num(totals.get('seconds_per_filing'), 1)} s per filing).")
+        cost = (f"${a['cost_usd']:.2f} over {totals.get('calls', 0)} model calls. Keystone assessed at least one "
+                f"pillar in {totals.get('filings', 0)} filings; total model time averaged "
+                f"{_num(totals.get('seconds_per_filing'), 1)} seconds for each of those filings.")
+    acc = m["pillar_acceptance"]
     lines = [
         f"# Results: {run_name}",
         "",
         f"Run id `{m['run_id']}`, split `{m['split']}`, written {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC. "
         f"Models: {', '.join(m['models']) or 'none'}.",
         "",
-        f"Labels: {m['labels']}. These numbers measure agreement with an AI jury, not with a human analyst "
-        "(docs/details.md, Deviations from the spec).",
+        f"This report grades Keystone, the agent being tested, against an answer key ({m['labels']}). The "
+        "judges are a separate AI used only to write that answer key; they are not part of Keystone. Every "
+        "agreement figure means "
+        "\"how often a tool gave the judges' answer\", not accuracy against people. A check is one pillar at the "
+        "end of one quarter. The README explains the setup in plain words; how the judges work is in "
+        "docs/details.md, Deviations from the spec.",
         "",
         "## Coverage",
         "",
-        "Only theses the agent finished are scored, for the agent and the baseline alike.",
+        "Only theses that Keystone finished are scored, for every tool alike.",
         "",
-        "| Thesis | Filings processed by the agent | Filings in window | Scored |",
+        "| Thesis | Filings Keystone processed | Filings in the 12-month window | Scored |",
         "|---|---|---|---|",
         *[f"| {tid} | {p['filings_done']} | {p['filings_in_window']} | {'yes' if p['scored'] else 'no'} |"
           for tid, p in m["progress"].items()],
         "",
-        "## Agent vs keyword baseline",
+        "## Keystone against the keyword rule and always INTACT",
         "",
-        "| Metric | Agent | Keyword baseline |",
-        "|---|---|---|",
-        *[f"| {name} | {fmt(_get(a, *path))} | {fmt(_get(b, *path))} |" for name, fmt, path in rows],
+        f"{n_checks} checks. The judges said INTACT {human_counts.get('INTACT', 0)} times, WEAKENING "
+        f"{human_counts.get('WEAKENING', 0)}, BROKEN {human_counts.get('BROKEN', 0)} and NO_NEW_EVIDENCE "
+        f"{human_counts.get('NO_NEW_EVIDENCE', 0)}.",
         "",
-        f"Naive filing tracker: {m['naive_tracker']['alerts']} alerts, "
-        f"{_num(m['naive_tracker']['per_position_quarter'])} per position-quarter.",
+        "| Question | Keystone | Keyword rule | Always INTACT |",
+        "|---|---|---|---|",
+        *[f"| {q} | {fmt(_get(a, *path))} | {fmt(_get(b, *path))} | {fmt(alw)} |" for q, fmt, path, alw in rows],
         "",
-        f"Floor to beat: a monitor that never alerts keeps every pillar INTACT and agrees with the jury's "
-        f"running status {_pct(m['always_intact']['status_agreement']['agreement'])} of the time.",
+        "How to read it:",
         "",
-        "Running status carries the last status through NO_NEW_EVIDENCE and UNCERTAIN quarters. "
-        f"It is reported next to raw agreement because the jury used NO_NEW_EVIDENCE on "
-        f"{human_counts['NO_NEW_EVIDENCE']} of {sum(human_counts.values())} scored rows "
-        f"and the agent on {m['label_counts']['agent']['NO_NEW_EVIDENCE']}.",
+        "- The keyword rule is a simple tool with no AI. It counts how often a pillar's chosen words appear "
+        "near a negative word such as \"decline\" and rates the pillar from that count. Always INTACT ignores "
+        "the filings and answers INTACT every time, so its agreement is free: a useful tool has to beat it.",
+        "- Kappa removes the agreement a tool would get by luck, given how often each answer appears. Always "
+        "INTACT scores 0 because all of its agreement comes from INTACT being a common answer.",
+        "- Quiet quarters are quarters where a tool has nothing new to say about a pillar (NO_NEW_EVIDENCE or "
+        "UNCERTAIN). The \"last rating\" rows keep the pillar's previous rating there instead of counting the "
+        f"quiet answer. The judges said NO_NEW_EVIDENCE on {human_counts.get('NO_NEW_EVIDENCE', 0)} checks and "
+        f"Keystone on {m['label_counts']['agent'].get('NO_NEW_EVIDENCE', 0)}.",
+        "- \"At least weakening\" also counts a broken pillar as caught when the tool called it WEAKENING.",
+        "- Rating changes are counted once per pillar per quarter, over every company and quarter scored. A false "
+        "alarm is a change the judges did not make that quarter.",
+        "- A quote found in the filing shows the evidence is real, not that it supports the rating.",
+        f"- A naive tracker that raises an alert on every filing would have sent {m['naive_tracker']['alerts']} "
+        f"alerts ({_num(m['naive_tracker']['per_position_quarter'])} per company per quarter).",
         "",
         "## Cost",
         "",
         cost,
         "",
-    ]
-    lines += [
         "## Per thesis",
         "",
-        "| Thesis | Agent, raw | Agent, status | Baseline, raw | Baseline, status | Always INTACT |",
+        "Share of checks where each tool gave the judges' answer, per company. \"Last rating\" keeps the previous "
+        "rating through quiet quarters.",
+        "",
+        "| Thesis | Keystone | Keystone, last rating | Keyword rule | Keyword rule, last rating | Always INTACT |",
         "|---|---|---|---|---|---|",
         *[f"| {tid} | {_pct(p['agent_raw'])} | {_pct(p['agent_status'])} | {_pct(p['baseline_raw'])} | "
           f"{_pct(p['baseline_status'])} | {_pct(p['always_intact'])} |" for tid, p in m["per_thesis"].items()],
@@ -373,7 +423,7 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
     ]
     if m["examples"]:
         lines += ["## Examples", "",
-                  "Real cases from this run, with the quote the agent cited (verified against the filing). "
+                  "Real cases from this run, with the quote Keystone cited (found word for word in the filing). "
                   "Pillar ids and text are left out because the theses are private.", ""]
         for e in m["examples"]:
             lines += [f"- **{e['kind']}.** {e['thesis_id']} {e['quarter']}, "
@@ -381,9 +431,12 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
                       + (f": \"{e['quote']}\"" if e["quote"] else ""), ""]
     if confusion is not None:
         lines += [
-            "## Confusion matrix (rows: jury label, columns: agent label)",
+            "## How Keystone's answers line up with the judges'",
             "",
-            "| Jury \\ Agent | " + " | ".join(AGENT_LABELS) + " |",
+            "Each row is the judges' answer and each column is Keystone's answer for the same check. The diagonal, "
+            "from top left to bottom right, counts the checks where they agree; every other cell is a disagreement.",
+            "",
+            "| Judges \\ Keystone | " + " | ".join(AGENT_LABELS) + " |",
             "|---|" + "---|" * len(AGENT_LABELS),
             *[f"| {lab} | " + " | ".join(str(confusion[lab][x]) for x in AGENT_LABELS) + " |"
               for lab in HUMAN_LABELS],
@@ -392,11 +445,15 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
     lines += [
         "## Failure log",
         "",
-        "| Category | Count |",
-        "|---|---|",
-        *[f"| {c} | {k} |" for c, k in m["failures"].items()],
+        "Each kind of mistake is counted separately, because they need different fixes.",
         "",
-        f"Pillar acceptance: {m['pillar_acceptance']}.",
+        "| Kind | What it means | Count |",
+        "|---|---|---|",
+        *[f"| {c} | {FAILURE_MEANING.get(c, '')} | {k} |" for c, k in m["failures"].items()],
+        "",
+        (f"Pillars: {acc.get('approved', 0)} of {acc.get('n', 0)} were approved as drafted, "
+         f"{acc.get('edited', 0)} edited and {acc.get('rejected', 0)} rejected."
+         if isinstance(acc, dict) and "n" in acc else f"Pillar acceptance: {acc}."),
         "",
     ]
     return "\n".join(lines)
