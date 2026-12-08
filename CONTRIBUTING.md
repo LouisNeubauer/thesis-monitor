@@ -1,6 +1,6 @@
 # Contributing to Keystone
 
-Keystone is complete as a course prototype (MIT 15.071, Fall 2026). Everything in the README is built and tested offline, and every pull request runs those tests on GitHub. The notable items have not been run on real filings yet. This file says how the code is organised, how to check a change, and how to get it merged. The README says what Keystone does; `docs/details.md` has the full write-up.
+Keystone is complete as a course prototype (MIT 15.071, Fall 2026). Everything the README describes as working is built and tested offline, and every pull request runs those tests on GitHub. The deployment pieces the README lists (a daily EDGAR check, a shared database, a link to a research platform) are not built. The notable items have not been run on real filings yet, and the self-check has not been evaluated. This file says how the code is organised, how to check a change, and how to get it merged. The README says what Keystone does; `docs/details.md` has the full write-up.
 
 ## Setup
 
@@ -44,7 +44,7 @@ Workstream A is the data layer and evaluation; B is the agent and the app. Keep 
 - Never commit to `main`. Branch from an up-to-date `main` as `a/<task>` or `b/<task>` and open a pull request.
 - Never commit `.env`, anything under `data/`, or `*.db` files. Stage files by name, not with `git add .`.
 - Every filing read goes through `retrieval.py` with an `as_of` date, so nothing can see a filing from after the one being assessed.
-- A status only moves on a quote that `verify.py` finds in the filing. Keep it that way for anything new that shows text from a filing.
+- A status only moves on a quote of at least 15 characters that `verify.py` finds in the filing, and a weak rating is re-checked by `selfcheck.py` before it moves a status. Keep both for anything new that rates or shows text from a filing.
 - A new package goes into `requirements.txt` in the same commit.
 - Text from a filing or a model shown with `unsafe_allow_html=True` must go through `html.escape()` first.
 - Keep code simple and comment the intent; some of the team are new to Python.
@@ -62,7 +62,7 @@ python -m scripts.check_app             # the Streamlit app, headless, offline
 # also: check_decompose, check_route, check_tools, check_assess, check_state
 ```
 
-`check_jury` and `check_run_eval` need the private eval data and skip without it. The `smoke_*` scripts make real API calls (Haiku by default, under a cent each).
+`check_jury` and `check_run_eval` need the private eval data and skip without it. The `smoke_*` scripts make real API calls (Haiku by default, under a cent each); `smoke_selfcheck` also needs the filings database.
 
 ## Data you won't have
 
@@ -79,6 +79,8 @@ Rebuilding the demo page (`python -m scripts.build_demo_html`) and rerunning the
 Where the project stands is in `docs/open-questions.md` (decisions so far, and the open items). The main ones:
 
 - Keystone over-calls BROKEN (9 of its 24 BROKEN calls in run v1). The fix we would try first is in `docs/details.md`, "What went wrong and what we would change".
+- The self-check came after run v1 and has not been evaluated. Rerunning the evaluation (`python -m eval.run_eval --split test --run-name v2 --budget 30`, about $24) would measure it.
+- The answer key comes from an AI jury. Labeling at least one thesis by hand would show how far to trust it.
 - Other notable items (`NOTABLE_ITEMS=1`) are built and tested offline but have not been run on real filings.
 - About a quarter of the reworded pairs in the risk-factor comparison are tiny edits (a comma, "European Union" to "E.U."). Hiding pairs above about 0.97 word similarity would remove them; it needs a demo rebuild.
 - No yearly thesis renewal. The demo shows a design for it, marked as not built.
