@@ -1,0 +1,31 @@
+# Offline tests and checks on every pull request and every push to main.
+# No API key or private data needed: model calls are faked, and the checks that
+# need the private eval data (check_jury, check_run_eval) are left out.
+name: tests
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Unit tests
+        run: pytest -q
+      - name: Offline checks
+        run: |
+          for check in check_monitor check_state check_assess check_route check_tools check_decompose check_app; do
+            echo "== $check"
+            python -m scripts.$check
+          done
