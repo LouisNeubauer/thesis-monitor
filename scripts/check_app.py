@@ -28,7 +28,7 @@ sys.modules["thesis_monitor.filings"] = types.SimpleNamespace(
     resolve_cik=lambda t: ("0000909832", "Costco Wholesale Corporation"))
 import thesis_monitor.retrieval as _R  # noqa: E402  real module; fake only the DB readers
 vars(_R).update(
-    filings_for=lambda conn, cik, as_of, start=None: [f for f in FILINGS if f.filing_date <= as_of],
+    filings_for=lambda conn, cik, as_of, start=None, as_of_accession=None: [f for f in FILINGS if f.filing_date <= as_of],
     sections_for_filing=lambda conn, acc: [SEC], get_section=lambda conn, sid, as_of: SEC,
     parse_quality_for=lambda conn, acc: "ok")
 import thesis_monitor.verify as _V  # noqa: E402  real module (the source preview uses it); fake only the check
@@ -102,6 +102,9 @@ cards = " ".join(m.value for m in at.markdown)
 assert 'P1 BROKEN (was INTACT). 10-Q filed 2023-08-24, Part I Item 2 MD&A, para 2' in cards, cards
 assert "P3" not in cards  # rejected pillar is not monitored
 assert any("timeline: B" in c.value for c in at.caption)
+# risk factors: one 10-Q and no Risk Factors section, so there is nothing to compare
+assert any(h.value == "What changed in the risk factors" for h in at.subheader)
+assert any("Nothing to compare" in i.value for i in at.info), [i.value for i in at.info]
 
 # 4. Alerts: feedback is stored
 page("4. Alerts")
@@ -130,4 +133,16 @@ at.expander[0].toggle[0].set_value(True).run()
 assert not at.exception, at.exception
 assert any('Our <mark style="background:#FFE58F;padding:1px 0">renewal rate was 89.1%</mark>.' in m.value
            for m in at.markdown), [m.value for m in at.markdown]
+# 7. Positions: other notable items (stored by notable.py when NOTABLE_ITEMS=1) are listed
+from thesis_monitor import notable  # noqa: E402
+with closing(db.connect()) as c:
+    notable.ensure_table(c)
+    c.execute("INSERT INTO filing_notes (run_id, thesis_id, accession, form, filing_date, items) VALUES"
+              " ('app', ?, 'acc1', '10-Q', '2023-08-24', ?)",
+              (TID, json.dumps([{"headline": "New CFO named.", "section_id": "acc1:MDA", "section": "MD&A",
+                                 "quote": "Our renewal rate was 89.1%.", "paragraph_no": 1}])))
+    c.commit()
+page("3. Positions")
+assert any(h.value == "Other notable items" for h in at.subheader)
+assert any("New CFO named." in m.value for m in at.markdown), [m.value for m in at.markdown]
 print("CHECK PASSED")

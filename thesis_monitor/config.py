@@ -51,6 +51,10 @@ _UA_PLACEHOLDER = "ThesisMonitor MIT-Sloan your_email@mit.edu"
 MODEL_STRONG = _env("MODEL_STRONG", "claude-opus-5-5")
 MODEL_FAST = _env("MODEL_FAST", "claude-haiku-5-5")
 
+# Other notable items per filing (notable.py, Tool_Changes item 10): one extra fast-model
+# call per filing. Off unless NOTABLE_ITEMS=1, so existing runs and the eval cost the same.
+NOTABLE_ITEMS = _env("NOTABLE_ITEMS", "0") == "1"
+
 
 # --- paths ------------------------------------------------------------------
 
