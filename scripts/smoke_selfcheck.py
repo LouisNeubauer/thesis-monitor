@@ -45,7 +45,7 @@ old = real.execute("SELECT old_status FROM status_history WHERE assessment_id = 
 
 vq = verify.verify_assessment(real, a)
 print(f"{row['pillar_uid']} on {filing.form} {filing.filing_date}: v1 said BROKEN (status was {old})")
-out = selfcheck.self_check(pillar, old, filing, a, vq, ["verdict BROKEN"], cited, RUN)
+out = selfcheck.self_check(pillar, old, filing, a, vq, ["verdict BROKEN"], cited, "(none)", RUN)
 
 # The output is a valid Assessment for this pillar, and every quote it gives is in the filing.
 assert isinstance(out, Assessment) and out.pillar_id == pillar.pillar_id, out

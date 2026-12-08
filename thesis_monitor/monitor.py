@@ -9,7 +9,7 @@ import json
 import uuid
 from contextlib import closing
 
-from thesis_monitor import assess, config, db, notable, route, selfcheck, state
+from thesis_monitor import assess, config, db, notable, prompts, route, selfcheck, state, tools
 from thesis_monitor.schemas import FilingRecord, Pillar
 
 FAR_FUTURE = "9999-12-31"
@@ -66,6 +66,9 @@ def _no_sections(conn, thesis_id: str, todo: list[Pillar], filing: FilingRecord,
     """Nothing to read: no router call. Statuses carry forward and the failure is logged
     in `failures` (no review card: there is no evidence for anyone to judge)."""
     _record_failure(conn, run_id, "no_sections", None, filing.accession, f"parse_quality={parse_quality}")
+    if filing.form.split("/")[0] in ("10-K", "10-Q"):  # a major filing went unread: say so in the run output
+        print(f"WARNING {filing.form} {filing.accession} filed {filing.filing_date} has no readable sections; "
+              "statuses carried forward without reading it.")
     with conn:
         for p in todo:
             uid = f"{thesis_id}:{p.pillar_id}"
@@ -73,6 +76,51 @@ def _no_sections(conn, thesis_id: str, todo: list[Pillar], filing: FilingRecord,
             conn.execute("INSERT INTO status_history (run_id, pillar_uid, as_of, accession, old_status,"
                          " new_status, assessment_id, changed) VALUES (?, ?, ?, ?, ?, ?, NULL, 0)",
                          (run_id, uid, filing.filing_date, filing.accession, cur, cur))
+
+
+def _self_check(conn, thesis, p: Pillar, current: str, filing: FilingRecord, a, vq, reasons: list[str],
+                by_id: dict, routed: list, run_id: str):
+    """Re-check a weak verdict once (docs/self_check_spec.md). Returns (first assessment,
+    assessment to apply, its verified quotes, one-line outcome, tool-trace entry)."""
+    from thesis_monitor import retrieval, verify  # Workstream A
+    uid = f"{thesis['thesis_id']}:{p.pillar_id}"
+    # Show this filing's cited sections plus any earlier section the verdict quoted (a trend
+    # verdict's comparison figure), read through retrieval with the same point-in-time bound.
+    visible = {f.accession for f in retrieval.filings_for(conn, thesis["cik"], filing.filing_date,
+                                                          as_of_accession=filing.accession)}
+    shown = []
+    for sid in dict.fromkeys(q.section_id for q in vq):
+        if sid in by_id:
+            shown.append(by_id[sid])
+            continue
+        try:
+            s = retrieval.get_section(conn, sid, filing.filing_date, as_of_accession=filing.accession)
+        except (KeyError, PermissionError):
+            continue
+        if s.accession in visible:  # never another company's filing
+            shown.append(s)
+    if not any(s.section_id in by_id for s in shown):  # no section of this filing cited
+        shown = routed + shown
+    _, handlers = tools.make_tools(conn, thesis["cik"], filing.filing_date, run_id, f"{thesis['thesis_id']}:")
+    prior = prompts.render_prior_block(handlers["get_prior_assessments"](pillar_id=p.pillar_id, n=2))
+
+    first = a
+    a = selfcheck.self_check(p, current, filing, first, vq, reasons, shown, prior, run_id)
+    vq = verify.verify_assessment(conn, a)
+    outcome = f"self-check: confirmed {first.verdict}"
+    if a.verdict != first.verdict:
+        outcome = f"self-check: {first.verdict} -> {a.verdict}"
+        # A revised verdict gets no second check, so a status-moving one must not be weak
+        # itself. Parse quality is about the filing, not the verdict, so it is left out.
+        still = state.check_reasons(conn, uid, a, vq, filing, run_id, "ok")
+        if a.verdict in state.MOVES and still:
+            # ponytail: two disagreeing answers, the second still weak, move nothing; the next
+            # filing is assessed fresh. A second round would cost another strong-model call.
+            outcome += f", still weak ({'; '.join(still)}); held as UNCERTAIN"
+            a = a.model_copy(update={"verdict": "UNCERTAIN"})
+    entry = {"tool": "self_check", "args": {"reasons": reasons}, "outcome": outcome,
+             "first": first.model_dump(), "n_results": 1}  # the assessor's own answer, kept
+    return first, a, vq, outcome, entry
 
 
 def process_filing(conn, thesis_id: str, accession: str, run_id: str) -> list[dict]:
@@ -124,15 +172,11 @@ def process_filing(conn, thesis_id: str, accession: str, run_id: str) -> list[di
             n_tools = len(trace)  # tool calls only; the self-check entry below is not one
             vq = verify.verify_assessment(conn, a)
             reasons = state.check_reasons(conn, uid, a, vq, filing, run_id, parse_quality)
-            checked = None
+            first = checked = None
             if reasons:  # weak verdict: the agent re-checks it once instead of asking a person
-                cited = [by_id[s] for s in dict.fromkeys(q.section_id for q in vq) if s in by_id]
-                first = a.verdict
-                a = selfcheck.self_check(p, current, filing, a, vq, reasons, cited or routed, run_id)
-                vq = verify.verify_assessment(conn, a)
-                checked = f"self-check: {first} -> {a.verdict}" if a.verdict != first else f"self-check: confirmed {first}"
-                trace.append({"tool": "self_check", "args": {"reasons": reasons, "first_verdict": first},
-                              "n_results": 1})
+                first, a, vq, checked, entry = _self_check(conn, thesis, p, current, filing, a, vq, reasons,
+                                                           by_id, routed, run_id)
+                trace.append(entry)
             result = state.apply_assessment(conn, uid, a, vq, filing, run_id, parse_quality)
         except Exception as e:  # one pillar's failure must not stop the others
             conn.rollback()
@@ -140,9 +184,11 @@ def process_filing(conn, thesis_id: str, accession: str, run_id: str) -> list[di
             changes.append({"pillar_id": p.pillar_id, "error": repr(e)})
             continue
         with conn:  # trace and self-check outcome are not in apply_assessment's signature; store here
-            conn.execute("UPDATE assessments SET n_tool_calls = ?, tool_trace = ?, model = ?"
+            # verdict_raw keeps the assessor's own verdict ("model said"), even after a self-check
+            conn.execute("UPDATE assessments SET n_tool_calls = ?, tool_trace = ?, model = ?, verdict_raw = ?"
                          " WHERE assessment_id = ?",
-                         (n_tools, json.dumps(trace), config.MODEL_STRONG, result["assessment_id"]))
+                         (n_tools, json.dumps(trace), config.MODEL_STRONG, (first or a).verdict,
+                          result["assessment_id"]))
             if checked and result["alert_id"]:
                 conn.execute("UPDATE alerts SET reason = ? WHERE alert_id = ?",
                              (json.dumps(reasons + [checked]), result["alert_id"]))

@@ -2,7 +2,7 @@
 
 The long version of the README, with the design, prompts, evaluation details, deployment plan, deviations from the spec and every run and test command.
 
-Keystone produces the first assessment of every new SEC filing against an investment thesis, so the analyst starts from a drafted judgment with its evidence and only has to check it.
+Keystone assesses every new SEC filing against an investment thesis and re-checks its own weak ratings, so the analyst starts from a finished rating with its evidence.
 
 Keystone started under the working name Thesis Monitor, and the code still uses it: the repo is `thesis-monitor` and the Python package is `thesis_monitor`.
 
@@ -32,9 +32,10 @@ What the analyst concludes then ends up in Word notes, emails, model comments or
 4. Route. Decide which pillars the filing touches and which sections to read (Haiku).
 5. Assess. Rate each touched pillar INTACT, WEAKENING, BROKEN, NO_NEW_EVIDENCE or UNCERTAIN with 1 to 3 quotes, searching earlier filings when a comparison figure is missing (Opus, up to 4 tool calls).
 6. Verify. Check every quote against the filing text (code).
-7. Update and alert. Apply the status rules, raise an alert card on a change, and send risky ratings to a review queue (code).
-8. Review. The analyst reads the card, agrees or disagrees, adds a comment and logs any decision (add, hold, trim, sell). The PM can comment and reply, and each comment is tagged by role.
-9. Learn. When the analyst has ruled on earlier cards for a pillar, the assess prompt includes those rulings and comments, so the next assessment is calibrated to how this analyst reads the pillar. This is retrieval of past decisions, not fine-tuning.
+7. Self-check. When a rating is weak (see How it works), re-read the cited sections and keep or correct it before it is applied (Opus, one call).
+8. Update and alert. Apply the status rules and raise an alert card when a status changes (code).
+9. Review. The analyst reads the card, agrees or disagrees, adds a comment and logs any decision (add, hold, trim, sell). The PM can comment and reply, and each comment is tagged by role.
+10. Learn. When the analyst has ruled on earlier cards for a pillar, the assess prompt includes those rulings and comments, so the next assessment is calibrated to how this analyst reads the pillar. This is retrieval of past decisions, not fine-tuning.
 
 ### Knowledge, data, tools and external systems
 
@@ -50,15 +51,16 @@ EDGAR -> edgar_client / filings -> parser (sections) -> SQLite
 thesis -> decompose (strong LLM) -> analyst approval -> SQLite
 monitor, per filing in date order (as_of = filing date):
     route (fast LLM) -> assess (strong LLM, tool loop, max 4 tool calls)
-    -> verify quotes (code) -> state: status, alert, escalation (code)
+    -> verify quotes (code) -> self-check weak ratings (strong LLM, one call)
+    -> state: status, alert (code)
 Streamlit app and eval harness read SQLite.
 ```
 
-- Models read and judge: decompose, route and assess. Code fetches, parses, verifies quotes, tracks state and decides alerts.
+- Models read and judge: decompose, route, assess and self-check. Code fetches, parses, verifies quotes, tracks state and decides alerts.
 - Every filing read goes through `retrieval.py` with an `as_of` date. The assessor's tools get `cik` and `as_of` from code, so the model can't open a filing from after the one it is assessing. Two filings on the same day are ordered by accession number.
-- A status only moves on a quote that was found word for word (or after whitespace and punctuation normalization) in the filing being assessed. Unverified quotes trigger a review instead.
+- A status only moves on a quote that was found word for word (or after whitespace and punctuation normalization) in the filing being assessed. An unverified quote triggers a self-check instead.
 - BROKEN never flips straight back to INTACT unless the assessor is highly confident; otherwise it steps down to WEAKENING.
-- Ratings go to a review queue when the verdict is BROKEN, a status changes on low confidence, a pillar is UNCERTAIN twice in a row, a quote fails verification, or a 10-K/10-Q had to be parsed in chunks.
+- The agent re-checks a rating before applying it when the verdict is BROKEN, a status changes on low confidence, a pillar is UNCERTAIN twice in a row, a quote fails verification or is under 15 characters, or a 10-K/10-Q had to be parsed in chunks. The self-check (`selfcheck.py`) is one Opus call that sees the cited sections, the verdict, the quotes and the reasons it was flagged, and returns the rating to apply. It also sees any earlier section the verdict quoted and the prior assessments. A changed rating that is itself weak is held as UNCERTAIN, so two disagreeing weak answers move nothing. The outcome and the assessor's first answer are stored in the assessment's tool trace, and the outcome is shown on the alert card.
 - Each `run_timeline` call stops once it has spent $2 on the API (`--budget` raises it). The cap is checked between filings, so one filing can take a run slightly over. All state lives in one SQLite file, and every row carries a `run_id`, so interrupted runs resume where they stopped.
 - Keystone learns from the analyst. Agree, disagree, comments and logged decisions are stored, and the analyst's past rulings on a pillar go into the next assessment of that pillar. This is retrieval of past decisions, not fine-tuning.
 - Beyond the pillars, each 10-K and 10-Q is compared with the latest earlier one, and the risk-factor passages that were added, removed or reworded are listed. This is plain text comparison, with no model call. An optional step (`NOTABLE_ITEMS=1`) also lists other notable items in a filing that touch no pillar, such as a new CEO or a lawsuit, each with a verified quote. It is off by default and has not been run on real filings yet.
@@ -172,11 +174,10 @@ On Opus the agent cost $4.27 per position per year, about $130 a year for a 30-n
 - Small evaluation set (5 test theses), labeled by an AI jury with no human check (see Deviations from the spec).
 - Two failure categories had no human review: no sample of assessments was checked for the wrong criterion, and the 21 hindsight flags were sorted by an AI assistant only.
 - All 20 test pillars were approved as drafted, so the decompose step was not tested on its own.
-- Learning from analyst feedback (past agree/disagree rulings shown to the assessor) never ran in the evaluation, because no feedback existed.
 - The agent's models and the jury's model may know how these stocks did after the thesis dates. Point-in-time retrieval, the jury's name masking and the quote gate reduce this but can't rule it out.
 - Sections are split with heading patterns. Unusual filings fall back to fixed-size chunks.
 - Filings only: no transcripts, news or prices. Pillars about valuation or sentiment are listed as untestable. Earnings call transcripts would be the first new source.
-- Companies may draft filings so that AI tools miss or play down bad news (Bloomberg Law 2026). Analysts still read the filings after going through Keystone and review every flag, and Keystone learns from their feedback and from findings they add that it missed.
+- Companies may draft filings so that AI tools miss or play down bad news (Bloomberg Law 2026). Analysts should still read key filings themselves, and Keystone learns from their feedback and from findings they add that it missed.
 - Other notable items that touch no pillar (a new lawsuit, a management change) are off by default and have not been run on the eval theses yet. The risk-factor comparison is plain text: it shows which sentences were added, removed or reworded, not whether a change matters. About a quarter of its reworded pairs are tiny edits, such as an added comma, and a 10-K is only compared when a full-length earlier risk-factor section is stored.
 - No yearly renewal yet. A thesis is monitored until it is replaced, and there is no step at the 12-month mark to keep, rewrite or retire each pillar with the year's history attached. Adding one needs versioned pillars and a renewal date for each thesis.
 - Not investment advice. The analyst makes every decision.
@@ -245,6 +246,7 @@ Everything above runs from a fresh clone, and GitHub runs `pytest` and the offli
 
 ## Deviations from the spec
 
+- Self-check instead of a review queue. The spec sends weak ratings to the analyst (`needs_review`). The agent now re-checks them itself before applying them (`selfcheck.py`, `docs/self_check_spec.md`). `needs_review` stays in the schema and is always 0. Run v1 predates this change, so its 25 review cards came from the old rule.
 - Structured output. `claude-opus-5-5` rejects forced `tool_choice` and the `temperature` parameter. Decompose and route use structured outputs (`messages.parse` with a pydantic model). The assessor's tool loop runs with `tool_choice` auto, and code enforces the 4-call budget and the final submit.
 - Plural keywords. Keyword matching is whole-token, so "repurchase" doesn't match "repurchases". The decompose prompt asks for both forms.
 - Section ranking in `retrieval.search_sections`. The spec ranks by query-term counts with title hits counted twice. The code keeps the double title weight but sorts by coverage (how many distinct query terms appear), then density (weighted hits divided by the square root of the section's length), then filing date. On Apple's 10-K/10-Q set, raw counts ranked the 10,987-word financial statements first for "share repurchase program" and left the ~280-word repurchase section out of the top three. Coverage and density put the repurchase sections first.

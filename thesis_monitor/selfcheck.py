@@ -7,14 +7,16 @@ from thesis_monitor.schemas import Assessment, FilingRecord, Pillar, Section, Ve
 
 def self_check(pillar: Pillar, current_status: str, filing: FilingRecord, a: Assessment,
                vq: list[VerifiedQuote], reasons: list[str], sections: list[Section],
-               run_id: str) -> Assessment:
+               prior_block: str, run_id: str) -> Assessment:
     """One structured call on MODEL_STRONG (a reviewer at least as strong as the assessor).
-    `sections` are this filing's sections to show: the cited ones, or the routed ones.
-    Returns the assessment to apply. The caller verifies its quotes again; state.py's
-    rule 1 still turns an unsupported moving verdict into UNCERTAIN."""
+    `sections` are what to show: this filing's cited (or routed) sections plus any earlier
+    section the verdict quoted, so a trend verdict keeps its comparison figure. `prior_block`
+    is prompts.render_prior_block output, as the assessor saw it. Returns the assessment to
+    apply. The caller verifies its quotes again; state.py's rule 1 still turns an
+    unsupported moving verdict into UNCERTAIN."""
     user = prompts.SELFCHECK_USER.format(
         pillar_id=pillar.pillar_id, statement=pillar.statement, confirms_if=pillar.confirms_if,
-        breaks_if=pillar.breaks_if, current_status=current_status,
+        breaks_if=pillar.breaks_if, current_status=current_status, prior_assessments_block=prior_block,
         form=filing.form, filing_date=filing.filing_date, accession=filing.accession,
         verdict=a.verdict, confidence=a.confidence, criteria_met=a.criteria_met,
         rationale=a.rationale, quotes_block=prompts.render_checked_quotes(vq),

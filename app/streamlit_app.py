@@ -264,8 +264,8 @@ def page_alerts():
         with st.expander(f"{al['as_of']}, {al['ticker']} {pid}: {al['old_status']} -> {al['new_status']}"
                          + (f" ({fb})" if fb else "")):
             st.write(al["card_line"])
-            why = json.loads(al["reason"] or "[]")  # set when the agent re-checked this verdict
-            if why:
+            why = json.loads(al["reason"] or "[]")
+            if any(w.startswith("self-check") for w in why):  # older rows hold review reasons, not a check
                 st.caption("Agent self-check: " + "; ".join(why))
             a = conn.execute("SELECT * FROM assessments WHERE run_id = ? AND pillar_uid = ? AND accession = ?"
                              " ORDER BY rowid DESC LIMIT 1", (RUN_ID, al["pillar_uid"], al["accession"])).fetchone()

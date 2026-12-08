@@ -29,7 +29,7 @@ sys.modules["thesis_monitor.filings"] = types.SimpleNamespace(
 import thesis_monitor.retrieval as _R  # noqa: E402  real module; fake only the DB readers
 vars(_R).update(
     filings_for=lambda conn, cik, as_of, start=None, as_of_accession=None: [f for f in FILINGS if f.filing_date <= as_of],
-    sections_for_filing=lambda conn, acc: [SEC], get_section=lambda conn, sid, as_of: SEC,
+    sections_for_filing=lambda conn, acc: [SEC], get_section=lambda conn, sid, as_of, as_of_accession=None: SEC,
     parse_quality_for=lambda conn, acc: "ok")
 import thesis_monitor.verify as _V  # noqa: E402  real module (the source preview uses it); fake only the check
 _V.verify_assessment = lambda conn, a: [
@@ -52,7 +52,7 @@ assess.assess = lambda conn, th, p, cur, f, routed, rid: (
     Assessment(pillar_id=p.pillar_id, verdict="BROKEN", confidence="high", criteria_met="breaks_if",
                rationale="Renewal fell to 89.1%.", quotes=[{"section_id": "acc1:MDA", "text": "renewal rate was 89.1%"}]),
     [{"tool": "search_sections", "args": {"query": "renewal"}, "n_results": 1}])
-selfcheck.self_check = lambda p, cur, f, a, vq, reasons, secs, rid: a  # BROKEN is re-checked; confirm it offline
+selfcheck.self_check = lambda p, cur, f, a, vq, reasons, secs, prior, rid: a  # BROKEN is re-checked; confirm it offline
 
 APP = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "app", "streamlit_app.py")
 at = AppTest.from_file(APP, default_timeout=30).run()

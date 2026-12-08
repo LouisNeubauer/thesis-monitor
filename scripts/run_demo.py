@@ -77,7 +77,8 @@ def report(conn, cik: str, window_end: str) -> str:
     forms = {f.accession: f.form for f in filings}
     wanted = {p["pillar_uid"] for p in pillars}
     done = sum(1 for f in filings if wanted and wanted <= monitor._done_pillars(conn, RUN_ID, f.accession))
-    alerts = conn.execute("SELECT * FROM alerts WHERE run_id = ? ORDER BY as_of, created_at", (RUN_ID,)).fetchall()
+    alerts = conn.execute("SELECT * FROM alerts WHERE run_id = ? AND kind = 'status_change'"  # old review rows hidden
+                          " ORDER BY as_of, created_at", (RUN_ID,)).fetchall()
     final = {}
     for r in conn.execute("SELECT pillar_uid, new_status FROM status_history WHERE run_id = ? ORDER BY as_of, id",
                           (RUN_ID,)):

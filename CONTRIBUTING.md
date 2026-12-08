@@ -26,7 +26,8 @@ The tests and checks below need no API key and no `.env`.
 | `thesis_monitor/llm.py` | Claude API wrapper; logs every call and its cost | B |
 | `thesis_monitor/prompts.py` | All prompt text | B |
 | `thesis_monitor/decompose.py`, `route.py`, `assess.py`, `tools.py` | The three model steps and the assessor's tools | B |
-| `thesis_monitor/state.py` | Status rules, alerts, comments and past rulings | B |
+| `thesis_monitor/selfcheck.py` | Re-checks a weak verdict before it is applied (`docs/self_check_spec.md`) | B |
+| `thesis_monitor/state.py` | Status rules, self-check triggers, alerts, comments and past rulings | B |
 | `thesis_monitor/notable.py` | Other notable items per filing (opt-in, `NOTABLE_ITEMS=1`) | B |
 | `thesis_monitor/monitor.py` | Replays a position's filings in date order | B |
 | `app/streamlit_app.py` | The analyst's app | B |

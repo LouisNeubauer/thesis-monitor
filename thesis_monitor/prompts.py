@@ -170,8 +170,10 @@ How to check:
    with no growth rate, margin or share, is at most WEAKENING.
 3. Quotes must be copied character for character from the excerpts below, each
    at least one full clause and at least 15 characters, with its section_id.
-   Replace any quote that failed verification or is too short. If you cannot
-   find a quote that supports a verdict, choose UNCERTAIN.
+   Replace any quote that failed verification or is too short. A verdict other
+   than NO_NEW_EVIDENCE or UNCERTAIN needs at least one quote from the new
+   filing; sections from earlier filings only supply comparison figures. If you
+   cannot find a quote that supports a verdict, choose UNCERTAIN.
 4. confidence is high only if a quote directly states the fact that meets the
    criterion.
 Return the final assessment: the same verdict if it holds, otherwise the right one."""
@@ -182,7 +184,10 @@ Confirms if: {confirms_if}
 Breaks if: {breaks_if}
 Current status: {current_status}
 
-Filing: {form} filed {filing_date}, accession {accession}
+Prior assessments of this pillar (most recent first):
+{prior_assessments_block}
+
+New filing: {form} filed {filing_date}, accession {accession}
 
 Verdict to check: {verdict} (confidence {confidence}, criteria met: {criteria_met})
 Rationale: {rationale}
@@ -190,7 +195,7 @@ Quotes given:
 {quotes_block}
 Flagged because: {reasons}
 
-Excerpts from this filing:
+Excerpts (the new filing, plus any earlier section the verdict quoted):
 {excerpts_block}"""
 
 

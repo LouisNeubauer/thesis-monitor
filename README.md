@@ -1,6 +1,6 @@
 # Keystone
 
-Keystone reads every new SEC filing for the stocks an analyst follows, checks it against the reasons for owning each one, and drafts an assessment with the exact sentences as proof. The analyst reviews it and makes every decision.
+Keystone reads every new SEC filing for the stocks an analyst follows, checks it against the reasons for owning each one, and rates each reason with the exact sentences as proof. It re-checks its own weak ratings before it changes one, so no rating waits for a person to judge it. The analyst approves the reasons at the start and decides what to do with the position.
 
 By Nicolas Hong, Louis Neubauer, Robin Cen and Jose Plaza Carreras, for MIT 15.071 The AI Edge, Fall 2026. Filings are public (SEC EDGAR); the five test theses are third-party write-ups kept out of the repo. The code's working name is `thesis_monitor`.
 
@@ -16,11 +16,12 @@ Example: in our Costco test, sales in existing stores grew 3.5% (excluding gas p
 thesis -> decompose (Opus) -> analyst approves pillars
 each new filing, in date order:
   EDGAR -> split into sections -> route (Haiku) -> assess (Opus)
-        -> check quotes (code) -> update status, send alert card (code) -> analyst reviews
+        -> check quotes (code) -> self-check weak ratings (Opus) -> update status, send alert card (code)
 ```
 
 - Opus and Haiku are Claude models (Opus the strongest, Haiku the fastest). Nothing is monitored until the analyst approves the 3 to 5 pillars.
 - For each filing, route picks the pillars it touches and assess rates each one with 1 to 3 quotes, after up to 4 searches of earlier filings. It sees only documents dated up to that filing. A rating changes only if code finds its quote in the filing.
+- A rating counts as weak when it says broken, when a quote fails the check or is under 15 characters, when it changes at low confidence, when the pillar is uncertain twice in a row, or when an annual or quarterly report had to be cut into fixed-size chunks. The self-check, one more Opus call, re-reads the cited sections and keeps or corrects the rating before it is applied. A correction that is itself weak is held as uncertain, so the rating doesn't move.
 
 To try it without installing anything, download [`docs/demo/keystone.html`](docs/demo/keystone.html) and open it in a browser.
 
@@ -42,15 +43,14 @@ We fed Keystone a year of real filings for 5 companies, filing by filing in date
 
 The keyword rule does worse than always answering "on track", so the bar Keystone has to clear is 49%, not 29%. Keystone caught all 15 checks the judges called broken, and 15 of its 24 "broken" calls matched theirs. Its weakness is harshness: the judges rated the other 9 weakening (7) or on track (2).
 
-Keystone sent 59 alert cards in the year, about one a month per company (34 when a rating changed, 25 asking the analyst to double-check a rating). Counted only at quarter ends, as in Limitations below, those 34 changes become 27: a rating that moves twice within a quarter counts once there, or not at all if it moves back. A feed with one alert per filing would have sent 317 (73 without News Corp's daily share-buyback notices). Reading the filings cost $4.27 per company per year on Opus, about $130 for 30 companies. Full report: `reports/v1/results.md`.
+This test ran before the self-check existed. Keystone sent 59 alert cards in the year, about one a month per company (34 when a rating changed, 25 asking the analyst to double-check a rating). The current version re-checks those 25 cases itself and sends a card only when a rating changes; it has not been rerun on this test. Counted only at quarter ends, as in Limitations below, those 34 changes become 27: a rating that moves twice within a quarter counts once there, or not at all if it moves back. A feed with one alert per filing would have sent 317 (73 without News Corp's daily share-buyback notices). Reading the filings cost $4.27 per company per year on Opus, about $130 for 30 companies. The self-check would add about $0.55 per company (39 extra calls on this test, about $0.07 each). Full report: `reports/v1/results.md`.
 
 ## Limitations
 
 - The judges are AI, read excerpts rather than whole filings, and no person checked their votes. So 72% means "agrees with an AI panel", not "right 72% of the time". Keystone and the judges are both Claude models and may share blind spots. The test is small: 80 checks on 5 companies.
-- Keystone changes its ratings too often. Counted at quarter ends rather than per alert card, 19 of its 27 rating changes disagreed with the judges (keyword rule: 25 of 30); 11 of those 19 involved "broken". A real quote shows the evidence exists, not that the rating is right, and filings that route skips are never assessed. The analyst reviews every alert.
+- Keystone changes its ratings too often. Counted at quarter ends rather than per alert card, 19 of its 27 rating changes disagreed with the judges (keyword rule: 25 of 30); 11 of those 19 involved "broken". A real quote shows the evidence exists, not that the rating is right, and filings that route skips are never assessed. The self-check targets this over-calling but hasn't been evaluated, and it is Opus checking Opus, so it can repeat the assessor's mistakes.
 - The models may know how these stocks did later; showing only earlier documents and checking quotes reduce this but can't rule it out.
 - Filings only, with no news or prices, and no yearly review of the thesis yet. Time saved has not been measured.
-- The analyst's steps were not tested. All 20 pillars were approved as drafted, and learning from the analyst's feedback never ran in the evaluation because there was no feedback to learn from.
 - Companies may word filings so AI tools miss bad news (Bloomberg Law 2026), so analysts should still read key filings themselves.
 - Not investment advice.
 
