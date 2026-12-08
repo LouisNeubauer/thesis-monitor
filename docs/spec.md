@@ -88,7 +88,6 @@ flowchart LR
     DB --> UI[Streamlit: cards, alerts]
     DB --> EV[eval harness]
     LAB[human labels] --> EV
-    BL[keyword baseline] --> EV
     EV --> REP[reports/run/results.md]
 ```
 
@@ -112,7 +111,7 @@ state. Applies the verdict to the pillar's status, writes the history row, fires
 
 Streamlit UI. Thesis input, pillar approval, one status card per position, alert history with agree/disagree buttons.
 
-Eval harness. Runs the agent and a keyword baseline over labeled theses and writes a results report plus a failure log.
+Eval harness. Runs the agent over labeled theses and writes a results report plus a failure log.
 
 ---
 
@@ -566,7 +565,7 @@ def chunk_text(text: str, words: int = 1000) -> list[str]:
     """Split at paragraph breaks into ~words-sized chunks."""
 ```
 
-`retrieval.py` [A]. The only read path into filings and sections. Called by `tools.py`, `route.py`, `assess.py`, eval baseline.
+`retrieval.py` [A]. The only read path into filings and sections. Called by `tools.py`, `route.py`, `assess.py`.
 
 ```python
 def filings_for(conn, cik: str, as_of: str, start: str | None = None) -> list[FilingRecord]: ...
@@ -687,7 +686,7 @@ Card suggested actions (code): BROKEN → "Review position." WEAKENING → "Re-r
 ### Dataset format (`data/private/eval/`, gitignored)
 
 - `theses.jsonl`: `{thesis_id, ticker, thesis_date, window_end, text_path, split, mask_terms}`. Split: 1 thesis `dev` (prompt iteration only), 5 `test` `[ASSUMPTION: 6 theses available]`.
-- `pillars_frozen.jsonl`: approved pillars per thesis plus `baseline_keywords` written by a human. Frozen in block 1 today; labels and all runs use these, so later prompt changes cannot invalidate labels.
+- `pillars_frozen.jsonl`: approved pillars per thesis plus `baseline_keywords` written by a human (a second keyword list; `scripts/label_jury.py` uses it to pick the judges' excerpts). Frozen in block 1 today; labels and all runs use these, so later prompt changes cannot invalidate labels.
 - `labels_<labeler>.csv`: `thesis_id, pillar_id, quarter, label, evidence_accession, evidence_note, minutes_spent`. `quarter` is Q1 to Q4, consecutive 3-month windows starting at the thesis date. `label` is one of INTACT, WEAKENING, BROKEN, NO_NEW_EVIDENCE: the pillar's state judged from that quarter's filings, or NO_NEW_EVIDENCE if nothing in the quarter bears on it.
 - `labelers.csv`: `labeler, thesis_id, knew_outcome (Y/N)`.
 - `labels_final.csv` and `disagreements.csv`: `thesis_id, pillar_id, quarter, label_a, label_b, final, reason`.
@@ -715,24 +714,13 @@ The agent runs per filing; labels are per quarter. Agent quarter label: if every
 | Recall on BROKEN | strict: agent BROKEN / human BROKEN; lenient: agent BROKEN or WEAKENING / human BROKEN |
 | Quote verification | verified quotes / all quotes, split into exact and normalized |
 | False alerts per position per quarter | agent status changes in quarters where the human status (NNE carries forward) did not change to the same value, divided by positions × quarters |
-| Alert volume | alerts per position per quarter, agent vs baseline |
+| Alert volume | alerts per position per quarter |
 | Routing recall | human pillar-quarters with new evidence where the agent assessed that pillar at least once |
 | Abstention rate | UNCERTAIN share of agent quarter labels |
 | Pillar acceptance | share of proposed pillars approved unchanged, edited, rejected |
 | Cost and latency | tokens and seconds per filing from `llm_calls` |
 
 Results: all `[__]` until the block 4 test run.
-
-### Baseline (`eval/baseline.py`)
-
-A keyword-alert rule representing today's ticker and filing alerts. Per pillar, using human-written `baseline_keywords` and a fixed negative-term list (`decline, decrease, suspend, terminate, impair, restructur, below, lower, delay, loss, cut, pause`):
-
-- no pillar keyword in the filing → NO_NEW_EVIDENCE;
-- keyword present, no negative term within 30 words → INTACT;
-- 1 to 2 keyword-negative co-occurrences → WEAKENING;
-- 3 or more → BROKEN.
-
-Same status rules and metrics as the agent. A second line reports the naive filing tracker: one alert per 8-K, 10-Q and 10-K.
 
 ### Failure-mode log (`eval/failures.py`, table `failures`)
 
@@ -752,10 +740,10 @@ Same status rules and metrics as the agent. A second line reports the naive fili
 ### One command
 
 ```bash
-python -m eval.run_eval --split test --run-name v1 [--mask] [--baseline-only] [--limit N]
+python -m eval.run_eval --split test --run-name v1 [--mask] [--limit N]
 ```
 
-Ingests filings if missing, runs `monitor.run_timeline` for each thesis to `window_end`, runs the baseline, computes metrics and writes `reports/<run>/results.md`, `metrics.json`, `confusion.csv`, `per_item.csv`, `failures.csv`.
+Ingests filings if missing, runs `monitor.run_timeline` for each thesis to `window_end`, computes metrics and writes `reports/<run>/results.md`, `metrics.json`, `confusion.csv`, `per_item.csv`, `failures.csv`.
 
 ---
 
@@ -836,7 +824,7 @@ thesis-monitor/
 │   └── streamlit_app.py
 ├── eval/
 │   ├── __init__.py
-│   ├── dataset.py       baseline.py   metrics.py
+│   ├── dataset.py       metrics.py
 │   ├── failures.py      run_eval.py
 │   └── label_template.csv
 ├── scripts/
@@ -949,18 +937,18 @@ The SEC requires a User-Agent with a contact email; the client throttles to
 
     python -m eval.run_eval --split test --run-name v1
 
-Runs the agent and a keyword-alert baseline over 6 theses (1 dev, 5 test),
+Runs the agent over 6 theses (1 dev, 5 test),
 each over the 12 months of filings after its date, against labels made
 independently by two people and reconciled (kappa between labelers: [__]).
 Writes `reports/<run>/results.md`.
 
-| Metric (test split) | Agent | Keyword baseline |
-|---|---|---|
-| Agreement with labels | [__] | [__] |
-| Recall on BROKEN (strict / lenient) | [__] / [__] | [__] / [__] |
-| Quotes verified word for word | [__] | n/a |
-| False alerts per position-quarter | [__] | [__] |
-| Alerts per position-quarter | [__] | [__] |
+| Metric (test split) | Agent |
+|---|---|
+| Agreement with labels | [__] |
+| Recall on BROKEN (strict / lenient) | [__] / [__] |
+| Quotes verified word for word | [__] |
+| False alerts per position-quarter | [__] |
+| Alerts per position-quarter | [__] |
 
 The source theses are third-party write-ups and are not in the repo
 (`data/private/`, gitignored). To reproduce, add your own theses in the
@@ -1000,7 +988,7 @@ Everything is built, evaluated and submitted today. Blocks run in order; A and B
 |---|---|---|---|
 | 1 | `edgar_client`, `filings.list_filings` + `download_filing`; ingest raw files for all 6 tickers | `llm.call_structured`, decompose prompt, `decompose_all.py` on 6 theses | First: repo, `.env`, `schemas.py`, `db.py`. Then: review and approve pillars, write `baseline_keywords`, freeze `pillars_frozen.jsonl`, assign dev/test split |
 | 2 | `parser`, `retrieval`, `verify` + tests; point-in-time test | `route`, `tools`, `run_tool_loop`, `assess`, `state`, `monitor` CLI | End-to-end slice on the dev thesis (ingest → route → assess → verify → status timeline in CLI). Start test labeling |
-| 3 | `baseline`, `metrics`, `failures`, `run_eval`; filing reader page | Streamlit pages 1 to 4; escalation rules; prompt iteration on dev thesis only | Finish labeling (each alone), kappa, resolution session, `labels_final.csv` |
+| 3 | `metrics`, `failures`, `run_eval`; filing reader page | Streamlit pages 1 to 4; escalation rules; prompt iteration on dev thesis only | Finish labeling (each alone), kappa, resolution session, `labels_final.csv` |
 | 4 | Freeze prompts, full test run v1, metrics review, manual tagging of 20 assessments | Fix bugs found in v1 (code only, not prompts), app polish for demo, masked ablation if time | Fill README results; code freeze |
 | 5 | Rerun eval if bugs fixed (report v1 and v2 both) | Final README, repo check (no keys, no theses) | Submit |
 
@@ -1011,7 +999,7 @@ Everything is built, evaluated and submitted today. Blocks run in order; A and B
 - Route + assess with tool loop, quote verification, status rules, alerts, escalation.
 - Streamlit pages 1 to 4.
 - Labels from both builders with kappa and disagreement log.
-- `run_eval` with all required metrics, keyword baseline, failure log.
+- `run_eval` with all required metrics and the failure log.
 - README with filled results.
 
 ### Stretch
@@ -1027,7 +1015,7 @@ Everything is built, evaluated and submitted today. Blocks run in order; A and B
 2. Streamlit page 5 (label from cached files directly).
 3. Reduce test set from 5 to 3 theses (keep both labelers on all).
 4. Streamlit pages: keep 3 and 4 only; run decompose and approval in a script.
-5. Never cut: quote verification, point-in-time filter, baseline, failure log.
+5. Never cut: quote verification, point-in-time filter, failure log.
 
 ---
 
@@ -1044,9 +1032,9 @@ Everything is built, evaluated and submitted today. Blocks run in order; A and B
 | Thoughtful choices: models, prompts, knowledge sources, tools, agent behavior | Section 4 table, prompts in `prompts.py` | Fully |
 | Rigorous evaluation with sample inputs and outputs | `eval/run_eval.py`, `reports/<run>/per_item.csv`, labeled dataset | Fully |
 | Successful outcomes and failure modes | `results.md` examples section, `failures.csv` with 10 categories | Fully |
-| Practical impact of workflow augmentation | Baseline comparison (alert volume, false alerts, recall on BROKEN), cost and latency per filing, pillar acceptance rate; argued in slides | Partly (measured on historical replay only, no live users) |
+| Practical impact of workflow augmentation | Alert volume, false alerts, recall on BROKEN, cost and latency per filing, pillar acceptance rate; argued in slides | Partly (measured on historical replay only, no live users) |
 | Pathways to implementation, adoption, change management | Human control points (approval, feedback), escalation queue, alert-volume metric, README limitations; full argument in slides | Partly (the repo supplies the evidence, the slides make the case) |
-| Understanding of value vs existing process | Keyword baseline representing today's alert tools | Fully |
+| Understanding of value vs existing process | Argued in `docs/details.md` (the problem, impact); not measured against existing tools | Partly |
 | Requirements for deployment and adoption | README setup, SEC access rules, cost per filing from `llm_calls` | Partly (no production daily poller; documented as next step) |
 | Limitations and risks | README limitations, hindsight-leakage section, failure log | Fully |
 | Honest analysis of imperfect system with diagnosis and recommendations | `results.md` must include a "diagnosis and recommendations" section driven by failure categories | Fully |

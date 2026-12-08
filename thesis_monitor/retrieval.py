@@ -201,8 +201,7 @@ def count_term(term: str, text: str) -> int:
 def keyword_hits(section: Section, keywords: list[str]) -> int:
     """Total whole-token keyword matches in a section's text.
 
-    Used by route.py's recall backstop and by the eval baseline, so both count
-    the same way.
+    Used by route.py's recall backstop.
     """
     return sum(count_term(k, section.text) for k in keywords)
 

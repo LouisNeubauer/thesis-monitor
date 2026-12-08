@@ -147,7 +147,7 @@ def false_alerts(agent: dict[Key, str], human: dict[Key, str]) -> dict:
     ratings, so a change that the human record does not support is worse than a
     quarter of silence.
 
-    Counted per position-quarter so it can be compared with the baseline.
+    Counted per position-quarter, so runs over different numbers of positions compare.
     """
     agent_by_pillar = _group_by_pillar(agent)
     human_by_pillar = _group_by_pillar(human)

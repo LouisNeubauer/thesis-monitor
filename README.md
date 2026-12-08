@@ -59,54 +59,59 @@ python -m thesis_monitor.monitor --thesis <thesis_id> --until 2024-03-15     # s
 
 ### What we tested
 
-We replayed one year of real filings for 5 companies (GoDaddy, News Corp, Fortrea, Etsy and PENN Entertainment), one filing at a time in date order, as if live. Each company had 4 pillars, and each pillar was checked at the end of each of the 4 quarters: 5 × 4 × 4 = 80 checks. Each check asks one question: given that quarter's filings, is the pillar on track (INTACT in the code), weakening or broken?
+We replayed one year of real filings for 5 companies (GoDaddy, News Corp, Fortrea, Etsy and PENN Entertainment), one filing at a time in date order, as if live. Each company had 4 pillars, and each pillar was checked at the end of each of the 4 quarters: 5 × 4 × 4 = 80 checks. Each check asks one question: given that quarter's filings, is the pillar on track, to review or invalidated?
 
-### Two different AIs: Keystone and the judges
+### Who graded it: three AI judges, no human experts
 
-Two separate AIs appear in this test. Keystone is the system being tested. The judges are a separate AI used only to write the answer key, since there is no official right answer to grade against; they are not part of Keystone.
+We had no human expert judges. No public dataset labels filings against an investment thesis, and we had no time to interview analysts. As a stand-in for the different ways professionals read a filing, we used three AI judges. The judges are not part of Keystone. They only write the answer key that Keystone is compared with.
 
 | | Keystone (being tested) | The judges (write the answer key) |
 |---|---|---|
-| AI model | Claude Opus 5.5 rates the pillars; Claude Haiku 5.5 picks the sections to read | Claude Sonnet 5.5, three copies prompted as a short seller, a portfolio manager and a forensic accountant |
+| AI model | Claude Opus 5.5 rates the pillars; Claude Haiku 5.5 picks the sections to read | Claude Sonnet 5.5, three copies, each prompted as a different persona |
 | What it reads | Each filing as it arrives, and it can search earlier filings | About 3,000 words of excerpts from one quarter's filings, with company names hidden |
 | Sees the other's answers? | No | No, never sees Keystone's ratings |
 | Its answer for one check | Its rating at the end of the quarter | The majority vote of the three judges |
 
-The three judges are the same AI model, each instructed to reason like a different investment professional, so the answer key reflects three ways a fund reads a filing:
+The three personas:
 
 - Short seller: skeptical; looks hard for signs that the pillar is failing, but only calls it failing when the excerpts show it.
-- Portfolio manager who owns the stock: asks whether the original reason to own it still holds after this quarter.
+- Portfolio manager who owns the stock: asks whether each pillar still holds after this quarter.
 - Forensic accountant: reads the reported numbers closely (definitions, one-off items, non-GAAP adjustments) and checks whether the figures really show what is claimed.
 
-The judges said on track 39 times, weakening 24 times, broken 15 times, and no news 2 times. These 80 answers are the answer key; every score below means "how often a tool agreed with the judges". No person checked their votes. A different model and hidden company names keep the judges apart from Keystone, but not fully: both are Claude models and may make the same mistakes, and the pillars and keywords that picked the judges' excerpts came from Keystone's first step.
+This is one AI judging another. The numbers below count how often Keystone and the judges gave the same answer. They are not evidence of accuracy against real analysts, for four reasons:
 
-### What Keystone is compared with
+- No person checked the judges' votes.
+- The judges run on a different model from Keystone, but all of them are Claude models and may make the same mistakes.
+- The pillars and keywords that picked the judges' excerpts came from Keystone's first step.
+- Everything comes from a single run over 80 checks. We did not repeat it, and the numbers could vary a lot between runs.
 
-- The keyword rule is a simple tool with no AI, like a news alert. For each pillar we pick a few words in advance (for a pillar about store sales, "comparable sales"). The rule counts how often one of those words appears within 30 words of a negative word such as "decline" or "loss": never means on track, once or twice means weakening, three or more times means broken. It does not understand meaning, so "comparable sales rose 6%, despite lower gas prices" counts as bad news.
-- "Always on track" is a tool that ignores the filings and answers on track every time. Because the judges said on track in 39 of the 80 checks, this lazy tool is right 49% of the time for doing no work. A useful tool has to beat 49%.
+### What came out
 
-| | Keystone | Keyword rule | Always "on track" |
-|---|---|---|---|
-| Checks where the tool gave the judges' answer (out of 80) | 58 (72%) | 23 (29%) | 39 (49%) |
-| Broken pillars caught (out of the 15 the judges called broken) | 15 | 8 | 0 |
-| Times the tool said "broken" | 24 | 49 | 0 |
-| ...of which the judges also said broken | 15 | 8 | 0 |
-| Kappa: agreement beyond luck (0 = chance, 1 = perfect) | 0.58 | 0.01 | 0 |
+![Bar chart: number of checks the AI judges and Keystone gave each status](docs/img/results_by_status.svg)
 
-### How to read the table
+The chart counts how many of the 80 checks each side gave each status. The judges said on track 39 times, to review 24 times and invalidated 15 times. Keystone said on track 36 times, to review 18 times and invalidated 24 times. Each side left 2 checks without a status: the judges found no new evidence, and Keystone answered uncertain.
 
-- Keystone matched the judges 72% of the time, well above the free 49%. The keyword rule (29%) does worse than doing nothing, because it raises many false alarms.
-- Kappa removes the agreement a tool would get by luck, given how often each answer appears. Keystone's 0.58 is moderate agreement and the keyword rule's 0.01 is chance level. Always "on track" scores 0 because its 49% comes only from on track being the most common answer.
-- Keystone caught all 15 broken pillars, but its main weakness is false alarms: of its 24 "broken" calls, the judges rated 9 as weakening (7) or on track (2).
-- All 432 quotes Keystone gave were found word for word in the filings. This proves the evidence it quotes is real, not that its rating is right.
-- It sent 59 alert cards in the year, about one a month per company, against 317 if every filing raised an alert. 25 of the 59 asked the analyst to double-check a weak rating, which Keystone now does itself.
-- It cost $4.27 per company per year on Opus, about $130 a year for 30 companies.
+- A check counts as a match when Keystone and the judges gave it the same answer. That happened on 58 of the 80 checks. This is the agreement rate. On the other 22 checks the two differed.
+- Keystone flagged 24 checks as invalidated and the judges flagged 15. All 15 of the judges' are among Keystone's 24. So Keystone missed none of the checks the judges called invalidated, and it raised 9 extra flags, which the judges rated to review (7) or on track (2).
+- All 432 quotes Keystone gave were found word for word in the filings. That shows the quoted text is real. It does not show that the rating is right.
+- Keystone read 318 filings and raised 59 alert cards in the year, about one a month per company. 25 of the 59 asked the analyst to double-check a weak rating, which Keystone now does itself.
+- The run cost $4.27 per company per year on Opus, about $130 a year for 30 companies.
 
-This run predates the self-check, which has not been evaluated yet. Full report and diagnosis: [`reports/v1/results.md`](reports/v1/results.md).
+This run predates the self-check, which has not been evaluated yet. The chart is drawn from `reports/v1/metrics.json` by `python -m scripts.make_results_chart`. Full report and diagnosis: [`reports/v1/results.md`](reports/v1/results.md).
+
+### Examples: one match and two disagreements
+
+Three real cases from run v1. The input is a pillar and a filing. The output is Keystone's status and the sentence it quoted. A disagreement here means the AI judges gave a different status; no human analyst reviewed these cases.
+
+1. Match, Etsy. The pillar says Etsy's sales re-accelerate, and that it is proved wrong if GMS (the value of goods sold on the marketplace) declines year over year. In the earnings release filed on 31 July 2024, Keystone rated the pillar invalidated and quoted "Consolidated GMS was $2.9 billion, down 2.1% year-over-year and down 1.9% on a currency-neutral basis." The judges also said invalidated.
+2. Extra flag, Fortrea. The pillar says management's cost program drives the margin improvement, and that it is proved wrong if SG&A (overhead) or direct costs rise as a share of revenue. In the earnings release filed on 13 November 2023, the first after the spin-off, Keystone rated the pillar invalidated and quoted a table row: "Selling, general and administrative expenses, exclusive of depreciation and amortization | 78.9 | 70.7 | 237.7 | 216.5". The judges said to review. The row shows overhead rising from $70.7 million to $78.9 million but states no share of revenue; Keystone worked the share out itself (about 9.3% to 10.2%). Four of the 9 extra flags rest on a bare table row like this one.
+3. Miss, GoDaddy. The pillar says revenue growth re-accelerates toward the company's 10% target, and that it is proved wrong if growth stays well below 10%. In the earnings release filed on 1 August 2024, Keystone moved the pillar from to review back to on track and quoted "GoDaddy raised its revenue expectations to a range of $4.525 billion to $4.565 billion, representing year-over-year growth of 7% at the midpoint." The judges said to review, because 7% is higher than before but still short of 10%. Keystone judged the direction of the change and ignored the distance to the target.
+
+A worked example from public files only is in [`reports/demo/demo.md`](reports/demo/demo.md): our own Costco thesis, from the proposed pillars to the alert cards.
 
 ## Limitations
 
-- The answer key comes from AI judges, not people, so 72% means "agrees with the AI judges", not "right 72% of the time". 80 checks on 5 companies is a small test.
+- The answer key comes from AI judges, not people. Matching on 58 of 80 checks means Keystone agreed with those judges 58 times. How often it would agree with an analyst is unknown. 80 checks on 5 companies is a small test.
 - Keystone changes ratings too often. Counting each pillar once per quarter, it changed a rating 27 times, and the judges disagreed with 19 of those changes.
 - Some outcomes produce no card: a rating the self-check holds or downgrades, and a 10-K/10-Q that could not be parsed (the run prints a warning). The app does not list them yet.
 - Filings only, no news or prices. Models may know later outcomes; point-in-time reads reduce this but cannot rule it out.

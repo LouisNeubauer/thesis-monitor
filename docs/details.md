@@ -12,7 +12,7 @@ Course project, MIT 15.071 The AI Edge, Fall 2026. Built on public data only (SE
 
 ## Result in short
 
-We replayed a year of real filings for 5 companies and checked each company's 4 pillars at the end of each quarter: 80 checks. Keystone gave the same answer as the answer key in 58 of the 80 (72%). A tool that always answers "on track" would score 49% for doing nothing, and a simple keyword rule scored 29%, so 49% is the real bar. Keystone caught all 15 broken pillars, but it raises false alarms: 9 of its 24 "broken" calls were only weakening or on track in the answer key. The answer key comes from three AI judges (Claude Sonnet), not from people, so these numbers show agreement with those judges, not accuracy. This run came before the self-check was added, and the self-check has not been evaluated yet. Full report: `reports/v1/results.md`. Worked example: `reports/demo/demo.md`.
+We replayed a year of real filings for 5 companies and checked each company's 4 pillars at the end of each quarter: 80 checks. We had no human expert judges, so the answer key comes from three AI judges (Claude Sonnet prompted as a short seller, a portfolio manager and a forensic accountant). Keystone gave the same answer as the judges on 58 of the 80 checks. It flagged 24 checks as invalidated and the judges flagged 15, all of them among Keystone's 24, so Keystone missed none and raised 9 extra flags. This is one AI judging another, in a single run. The numbers show agreement with those judges and say nothing about accuracy against real analysts. This run came before the self-check was added, and the self-check has not been evaluated yet. Full report: `reports/v1/results.md`. Worked example: `reports/demo/demo.md`.
 
 ## The problem
 
@@ -95,11 +95,11 @@ python -m eval.run_eval --split test --run-name v1 --budget 30
 
 ### What was tested
 
-The evaluation replays the 5 test theses (BLMN was a sixth, used only while building), each over the 12 months of filings after the thesis date, one filing at a time in date order, as if live. Each thesis has 4 pillars, and each pillar is checked at the end of each of the 4 quarters: 5 × 4 × 4 = 80 checks. A check asks: given that quarter's filings, is the pillar on track (INTACT), weakening or broken? The corpus is 335 filings and 1,678 sections across the six companies, of which 318 filings belong to the five test theses. Run v1 on Opus cost $21.33. It came before the self-check was added, so in v1 the 25 weak ratings went to the analyst as review cards; the self-check has not been evaluated yet.
+The evaluation replays the 5 test theses (BLMN was a sixth, used only while building), each over the 12 months of filings after the thesis date, one filing at a time in date order, as if live. Each thesis has 4 pillars, and each pillar is checked at the end of each of the 4 quarters: 5 × 4 × 4 = 80 checks. A check asks: given that quarter's filings, is the pillar on track, to review or invalidated? The corpus is 335 filings and 1,678 sections across the six companies, of which 318 filings belong to the five test theses. Run v1 on Opus cost $21.33. It came before the self-check was added, so in v1 the 25 weak ratings went to the analyst as review cards; the self-check has not been evaluated yet.
 
 ### Two different AIs: Keystone and the judges
 
-Two separate AIs appear in the evaluation. Keystone, the agent described above, is the system being tested. The judges are a separate AI used only to write the answer key, since there is no official right answer to grade against; they are not part of Keystone.
+Two separate AIs appear in the evaluation. Keystone, the agent described above, is the system being tested. The judges are a separate AI used only to write the answer key; they are not part of Keystone. We used them because we had no human expert judges: no public dataset labels filings against an investment thesis, and we had no time to interview analysts. The three judge personas stand in for the different ways professionals read a filing.
 
 | | Keystone (being tested) | The judges (write the answer key) |
 |---|---|---|
@@ -108,36 +108,34 @@ Two separate AIs appear in the evaluation. Keystone, the agent described above, 
 | Sees the other's answers? | No | No, never sees Keystone's ratings |
 | Its answer for one check | Its rating at the end of the quarter | The majority vote of the three judges |
 
-The judges said on track 39 times, weakening 24 times, broken 15 times and no news 2 times, and at least 2 of the 3 agreed on every check. These 80 answers are the answer key: every score below means "how often a tool agreed with the judges". No person checked their votes. A different model and hidden company names keep the judges apart from Keystone, but not fully: both are Claude models and may make the same mistakes, and the pillars and keywords that picked the judges' excerpts came from Keystone's decompose step. How the judges work is in "Deviations from the spec" below and in `docs/jury_spec.md`.
-
-### What Keystone is compared with
-
-- The keyword rule is a simple tool with no AI, like a news alert. Each pillar gets a few words chosen in advance (for a pillar about store sales, "comparable sales"). The rule counts how often one of them appears within 30 words of a negative word such as "decline" or "loss": never means on track, once or twice means weakening, three or more times means broken, and no keyword at all means no news. It does not understand meaning, so "comparable sales rose 6%, despite lower gas prices" counts as bad news. How the keywords were chosen is under "Deviations from the spec".
-- "Always on track" ignores the filings and answers on track every time. Because the judges said on track in 39 of the 80 checks, it is right 49% of the time for doing no work, so a useful tool has to beat 49%.
+The judges said on track 39 times, to review 24 times, invalidated 15 times and no news 2 times, and at least 2 of the 3 agreed on every check. These 80 answers are the answer key: every figure below counts how often Keystone agreed with the judges. No person checked their votes. A different model and hidden company names keep the judges apart from Keystone, but not fully: both are Claude models and may make the same mistakes, and the pillars and keywords that picked the judges' excerpts came from Keystone's decompose step. How the judges work is in "Deviations from the spec" below and in `docs/jury_spec.md`.
 
 ### Results
 
-| Measure (run v1) | Keystone | Keyword rule | Always "on track" |
-|---|---|---|---|
-| Checks where the tool gave the judges' answer (out of 80) | 58 (72%) | 23 (29%) | 39 (49%) |
-| Kappa: agreement beyond luck (0 = chance, 1 = perfect) | 0.58 | 0.01 | 0 |
-| Same, counting each pillar's last rating through quiet quarters | 75% (kappa 0.61) | 29% (0.01) | 49% (0) |
-| Broken pillars caught (out of the 15 the judges called broken) | 15 | 8 | 0 |
-| Broken pillars at least flagged as weakening (out of 15) | 15 | 13 | 0 |
-| Times the tool said "broken", and how often the judges agreed | 24, agreed 15 | 49, agreed 8 | 0 |
-| Quotes found word for word in the filing they cite | 432 of 432 | no quotes | no quotes |
-| Rating changes per company per quarter (5 companies × 4 quarters = 20) | 1.35 (27 in total) | 1.50 (30) | 0 |
-| ...of which the judges made no such change (false alarms) | 0.95 (19) | 1.25 (25) | 0 |
+![Bar chart: number of checks the AI judges and Keystone gave each status](img/results_by_status.svg)
+
+| Measure (run v1) | Keystone |
+|---|---|
+| Checks where Keystone gave the judges' answer | 58 of 80 |
+| Kappa: agreement beyond luck (0 = chance, 1 = perfect) | 0.58 |
+| Same count, keeping each pillar's last rating through quiet quarters | 60 of 80 (kappa 0.61) |
+| Checks the judges called invalidated | 15 |
+| ...of which Keystone also said invalidated | 15 |
+| Checks Keystone called invalidated | 24 |
+| ...of which the judges did not (extra flags) | 9 |
+| Quotes found word for word in the filing they cite | 432 of 432 |
+| Rating changes per company per quarter (5 companies × 4 quarters = 20) | 1.35 (27 in total) |
+| ...of which the judges made no such change | 0.95 (19) |
 
 How to read it:
 
-- Keystone matched the judges 72% of the time, well above the free 49%. The keyword rule (29%) does worse than doing nothing, because it raises many false alarms.
-- Kappa removes the agreement a tool would get by luck, given how often each answer appears. Here it compares a tool with the judges, not two people. Keystone's 0.58 is moderate agreement and the keyword rule's 0.01 is chance level. Always "on track" scores 0 because its 49% comes only from on track being the most common answer.
-- The third row handles quarters where a tool has nothing new to say (no news or uncertain): instead of counting that as an answer, it keeps the pillar's last rating. On that count Keystone matches the judges 75% of the time.
-- Keystone caught all 15 broken pillars. The keyword rule called 8 of them broken and 5 more weakening, which is why its second "caught" row reads 13.
-- Keystone's main weakness is false alarms. 9 of its 24 "broken" calls were weakening or on track for the judges, and 19 of its 27 rating changes were changes the judges did not make.
-- A quote found in the filing shows the evidence is real, not that it supports the rating.
-- A naive tracker that raises an alert on every filing would have sent 317 alerts, against Keystone's 59 alert cards. News Corp's daily share-buyback notices dominate that count: News Corp filed 260 filings in the window, 245 of them buyback notices. Keystone processed all 260; the tracker counts 259 and 244 because it leaves out the notice filed on the window's last day.
+- A match means Keystone and the judges gave the same answer for a check. That happened on 58 of the 80 checks. It is agreement between two AIs in one run. It could vary a lot between runs, and it is no evidence of accuracy against real analysts.
+- Kappa removes the agreement two raters would reach by luck, given how often each answer appears. Here it compares Keystone with the judges, not two people. 0.58 is usually read as moderate agreement.
+- The third row handles quarters where a rater has nothing new to say (no news or uncertain): instead of counting that as an answer, it keeps the pillar's last rating. On that count Keystone matches the judges on 60 of the 80 checks.
+- Keystone flagged 24 checks as invalidated and the judges 15. All 15 are among Keystone's 24, so Keystone missed none of them and raised 9 extra flags. The judges rated those 9 as to review (7) or on track (2).
+- Extra flags are Keystone's main weakness. 19 of its 27 rating changes were changes the judges did not make.
+- A quote found in the filing shows the evidence is real. It does not show that the quote supports the rating.
+- Keystone read all 318 filings of the five test theses and raised 59 alert cards. News Corp's daily share-buyback notices dominate the filing count: News Corp filed 260 filings in the window, 245 of them buyback notices.
 
 The source theses are third-party write-ups and are not in the repo (`data/private/` is gitignored), so these results can only be reproduced with them. The full report, with per-thesis numbers, examples, the failure log and a diagnosis, is in `reports/v1/results.md`.
 
@@ -165,7 +163,7 @@ What we would change first: make BROKEN require the comparison that the pillar's
 ### How it makes the analyst's job easier
 
 - The first pass is done before the analyst opens the filing. Keystone has found the passages that bear on each pillar and drafted what they mean, so the analyst starts from a rating with its evidence.
-- Less to read. Run v1 sent 59 alert cards in the year, about one a month per company, against 317 for an alert on every filing (73 without NWSA's daily buyback notices). 25 of the 59 asked the analyst to double-check a weak rating; the current version does that check itself.
+- Less to read. Run v1 read 318 filings and sent 59 alert cards in the year, about one a month per company. 25 of the 59 asked the analyst to double-check a weak rating; the current version does that check itself.
 - The write-up and the logging are done. The analyst agrees, disagrees or adds a line, and the entry is recorded under the position.
 - The hardest comparison is supported. The assessor can search earlier filings and its own earlier ratings, though in run v1, 169 of 223 assessments used no tool.
 - Every finding carries its proof. All 432 quotes in run v1 were found word for word in the filing they cite.
@@ -260,7 +258,7 @@ These steps need `data/private/eval/`, which is not in the repo because the thes
 ```bash
 python scripts/ingest.py --ticker GDDY --start 2023-10-17 --end 2024-10-17   # once per thesis
 python -m scripts.decompose_all        # propose pillars for every thesis in theses.jsonl
-# approve the pillars, then save them with baseline keywords as pillars_frozen.jsonl
+# approve the pillars, then save them with the judges' excerpt keywords as pillars_frozen.jsonl
 python -m scripts.label_jury && python -m scripts.label_jury --merge --jury-only   # AI-jury labels, about $4
 python -m eval.run_eval --split test --run-name v1 --budget 30   # about $21; overwrites reports/v1/
 ```
@@ -285,7 +283,7 @@ Everything above runs from a fresh clone, and GitHub runs `pytest` and the offli
 - Plural keywords. Keyword matching is whole-token, so "repurchase" doesn't match "repurchases". The decompose prompt asks for both forms.
 - Section ranking in `retrieval.search_sections`. The spec ranks by query-term counts with title hits counted twice. The code keeps the double title weight but sorts by coverage (how many distinct query terms appear), then density (weighted hits divided by the square root of the section's length), then filing date. On Apple's 10-K/10-Q set, raw counts ranked the 10,987-word financial statements first for "share repurchase program" and left the ~280-word repurchase section out of the top three. Coverage and density put the repurchase sections first.
 - Parser fallback in `parser.split_sections`. The spec falls back to fixed-size chunks when a 10-K or 10-Q yields fewer than 3 sections. Two more cases now trigger it: every heading match is a row from the table of contents, or one section holds 90% or more of the words while over half the sections are under 25 words. Costco writes body headings as `Item 7-Management's Discussion`, with a dash, so the heading pattern (now accepting `.`, `-` and `:`) once matched only the contents table. That gave 21 stub sections plus one of 31,637 words, still reported as `ok`. A fallback triggers a self-check, so an honest fallback beats a wrong split. The most concentrated genuine 10-Q in the corpus holds 76% of its words in one section, well under the threshold.
-- Baseline keywords. The spec calls for writing `baseline_keywords` by hand. Claude drafted them from the proposed pillars, and the team approved them as drafted, with the pillars, before both were frozen. The drafts were checked against the eval filings for vocabulary only. Terms that never appear were dropped (GoDaddy reports "normalized EBITDA" and never writes "Adjusted EBITDA" or "Rule of 40"), and no two keywords for a pillar overlap, so one mention is never counted twice. Keywords were not tuned on baseline verdicts, because that would fit the baseline to the test filings.
+- Excerpt keywords. Each frozen pillar carries a second keyword list, stored as `baseline_keywords` (the name is from the first plan, which used them for a keyword tool that has since been removed). Today they have one use: with the pillar's own keywords, they pick the excerpts the judges read. The spec calls for writing them by hand. Claude drafted them from the proposed pillars, and the team approved them as drafted, with the pillars, before both were frozen. The drafts were checked against the eval filings for vocabulary only. Terms that never appear were dropped (GoDaddy reports "normalized EBITDA" and never writes "Adjusted EBITDA" or "Rule of 40").
 - Answer key from AI judges, with no human labels. The spec describes two independent human labels on all 96 checks (6 theses × 4 pillars × 4 quarters). Instead, `scripts/label_jury.py` has three `claude-sonnet-5-5` judges (a short seller, a portfolio manager and a forensic accountant) label the 80 test rows. Each judge sees the pillar and up to about 3,000 words of excerpts from that quarter's filings only, with company, brand and people names masked, and none of the agent's verdicts. The pillars and the keywords that pick the excerpts do come from the agent's decompose step, so the judges and the agent see similar evidence. Sonnet is used because the agent runs on Opus and Haiku. The label is the 2-of-3 or 3-of-3 vote, and every row had at least two judges agreeing. No human checked these labels, so the results measure how often the agent agrees with these judges, not with a human analyst. The three judges are one model with different prompts, so their mistakes are likely to overlap. Masking hides names but not every clue (brands like theScore BET stay), and excerpts are picked by keyword, so evidence that doesn't use those words can be missed. Details in `docs/jury_spec.md`.
 
 ## Contributing

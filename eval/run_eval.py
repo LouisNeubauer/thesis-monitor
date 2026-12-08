@@ -1,12 +1,13 @@
 """One command for the evaluation (docs/spec.md section 7, docs/run_eval_spec.md).
 
-Runs the agent over every thesis in a split, runs the keyword baseline, scores
-both against labels_final.csv and writes reports/<run-name>/.
+Runs the agent over every thesis in a split, scores it against labels_final.csv
+(the AI judges' answer key) and writes reports/<run-name>/.
 
-    python -m eval.run_eval --split test --run-name v1 [--budget 30] [--baseline-only] [--limit N]
+    python -m eval.run_eval --split test --run-name v1 [--budget 30] [--limit N]
 
 Reruns with the same --run-name resume the agent where it stopped; the budget
-covers the whole run, across reruns.
+covers the whole run, across reruns. With --budget 0 no model is called: the
+report is rewritten from what the database already holds.
 """
 from __future__ import annotations
 
@@ -21,8 +22,8 @@ from thesis_monitor import db, monitor, retrieval
 from thesis_monitor import filings as filings_module
 from thesis_monitor.config import REPO_ROOT
 
-from . import baseline, failures, metrics
-from .dataset import (AGENT_LABELS, EVAL_DIR, HUMAN_LABELS, QUARTERS,
+from . import failures, metrics
+from .dataset import (AGENT_LABELS, EVAL_DIR, HUMAN_LABELS,
                       load_frozen_pillars, load_labels, load_theses)
 
 STATUSES = ("INTACT", "WEAKENING", "BROKEN")
@@ -54,10 +55,10 @@ def status_agreement(system: dict, human: dict) -> dict:
             "kappa": metrics.cohens_kappa(a, b, STATUSES)}
 
 
-def per_item_rows(human: dict, agent: dict, base: dict, assessed: set) -> list[list]:
-    ha, aa, ba = statuses(human), statuses(agent), statuses(base)
-    return [[*k, human[k], agent.get(k, ""), base.get(k, ""), ha.get(k, ""), aa.get(k, ""),
-             ba.get(k, ""), int(k in assessed)] for k in sorted(human)]
+def per_item_rows(human: dict, agent: dict, assessed: set) -> list[list]:
+    ha, aa = statuses(human), statuses(agent)
+    return [[*k, human[k], agent.get(k, ""), ha.get(k, ""), aa.get(k, ""), int(k in assessed)]
+            for k in sorted(human)]
 
 
 def fill_unassessed(agent: dict, keys) -> dict:
@@ -69,16 +70,14 @@ def only(labels: dict, thesis_ids: set) -> dict:
     return {k: v for k, v in labels.items() if k[0] in thesis_ids}
 
 
-def per_thesis(agent: dict, base: dict, human: dict) -> dict:
+def per_thesis(agent: dict, human: dict) -> dict:
     """Agreement per thesis, so one company with many filings can't dominate the pooled numbers."""
     out = {}
     for tid in sorted({k[0] for k in human}):
         h = only(human, {tid})
-        out[tid] = {"agent_raw": metrics.agreement(only(agent, {tid}), h)["agreement"],
-                    "agent_status": status_agreement(only(agent, {tid}), h)["agreement"],
-                    "baseline_raw": metrics.agreement(only(base, {tid}), h)["agreement"],
-                    "baseline_status": status_agreement(only(base, {tid}), h)["agreement"],
-                    "always_intact": status_agreement(fill_unassessed({}, h), h)["agreement"]}
+        out[tid] = {"n": len(h),
+                    "agent_raw": metrics.agreement(only(agent, {tid}), h)["agreement"],
+                    "agent_status": status_agreement(only(agent, {tid}), h)["agreement"]}
     return out
 
 
@@ -158,7 +157,7 @@ def _failure_log(conn, run_id: str, agent: dict, human: dict, assessed: set) -> 
     return found
 
 
-def run(split: str, run_name: str, budget: float, baseline_only: bool, limit: int | None,
+def run(split: str, run_name: str, budget: float, limit: int | None,
         reports_dir: Path = REPO_ROOT / "reports") -> Path:
     run_id = f"eval-{run_name}"
     theses = load_theses(split=split)[:limit]
@@ -177,7 +176,7 @@ def run(split: str, run_name: str, budget: float, baseline_only: bool, limit: in
         if not any(k[0] == t.thesis_id for k in human):
             raise SystemExit(f"{t.thesis_id} has no rows in labels_final.csv")
 
-    agent, base, assessed, progress, naive = {}, {}, set(), {}, {}
+    agent, assessed, progress = {}, set(), {}
     saved_budget = monitor.BUDGET_USD
     try:
         with closing(db.connect()) as conn:
@@ -187,34 +186,28 @@ def run(split: str, run_name: str, budget: float, baseline_only: bool, limit: in
                 if not retrieval.filings_for(conn, cik, as_of=t.window_end, start=t.thesis_date):
                     print(f"{t.thesis_id}: no filings stored, ingesting")
                     filings_module.ingest(conn, t.ticker, t.thesis_date, t.window_end)
-                if not baseline_only:
-                    left = budget - monitor.run_cost(conn, run_id)
-                    if left <= 0:
-                        print(f"{t.thesis_id}: budget ${budget:.2f} used up; skipped (rerun with a higher --budget)")
-                    else:
-                        monitor.BUDGET_USD = left  # run_timeline caps each call at this
-                        print(f"== {t.thesis_id}: agent run, ${left:.2f} left")
-                        monitor.run_timeline(conn, t.thesis_id, until=t.window_end, run_id=run_id)
+                left = budget - monitor.run_cost(conn, run_id)
+                if left <= 0:
+                    print(f"{t.thesis_id}: budget ${budget:.2f} used up; skipped (rerun with a higher --budget)")
+                else:
+                    monitor.BUDGET_USD = left  # run_timeline caps each call at this
+                    print(f"== {t.thesis_id}: agent run, ${left:.2f} left")
+                    monitor.run_timeline(conn, t.thesis_id, until=t.window_end, run_id=run_id)
                 progress[t.thesis_id] = _progress(conn, t, cik, run_id)
                 keys = [k for k in human if k[0] == t.thesis_id]
                 agent.update(fill_unassessed(
                     metrics.agent_quarter_labels(conn, run_id, t.thesis_id, t.thesis_date), keys))
                 assessed |= metrics.assessed_keys(conn, run_id, t.thesis_id, t.thesis_date)
-                b = baseline.run_baseline(conn, t, pillars[t.thesis_id])
-                base.update({k: b[k] for k in keys if k in b})  # same rows as the agent
-                naive[t.thesis_id] = baseline.naive_tracker(conn, t)
 
-            # Score only theses the agent finished (every thesis for --baseline-only), so
-            # agent and baseline are compared on the same rows and an unfinished thesis
-            # is never read as a run of quiet quarters.
-            scored = ids if baseline_only else {tid for tid, (d, w) in progress.items() if w and d == w}
-            h, a, b = only(human, scored), only(agent, scored), only(base, scored)
+            # Score only theses the agent finished, so an unfinished thesis is never
+            # read as a run of quiet quarters.
+            scored = {tid for tid, (d, w) in progress.items() if w and d == w}
+            h, a = only(human, scored), only(agent, scored)
             sa = {k for k in assessed if k[0] in scored}
             n = len(scored)
-            naive_alerts = sum(naive[tid]["alerts"] for tid in scored)
             m = {"run_id": run_id, "split": split, "labels": "AI judges, labels_final.csv, no human check",
                  "scored_theses": sorted(scored),
-                 "agent": None if baseline_only else {
+                 "agent": {
                      "agreement": metrics.agreement(a, h),
                      "status_agreement": status_agreement(a, h),
                      "recall_on_broken": metrics.recall_on_broken(a, h),
@@ -225,47 +218,36 @@ def run(split: str, run_name: str, budget: float, baseline_only: bool, limit: in
                      "quote_verification": metrics.quote_verification(conn, run_id),
                      "cost_usd": monitor.run_cost(conn, run_id),
                      "cost_and_latency": metrics.cost_and_latency(conn, run_id)},
-                 "baseline": {"agreement": metrics.agreement(b, h),
-                              "status_agreement": status_agreement(b, h),
-                              "recall_on_broken": metrics.recall_on_broken(b, h),
-                              "false_alerts": metrics.false_alerts(b, h),
-                              "alert_volume": metrics.alert_volume(b, n)},
-                 "naive_tracker": {"alerts": naive_alerts,
-                                   "per_position_quarter": naive_alerts / (n * len(QUARTERS)) if n else None},
-                 # Floor to beat: a monitor that never speaks keeps every pillar INTACT.
-                 "always_intact": {"status_agreement": status_agreement(fill_unassessed({}, h), h)},
                  "pillar_acceptance": metrics.pillar_acceptance(conn, sorted(ids)),
                  "progress": {tid: {"filings_done": d, "filings_in_window": w, "scored": tid in scored}
                               for tid, (d, w) in progress.items()},
-                 "label_counts": {"human": _count(h), "agent": _count(a), "baseline": _count(b)},
-                 "per_thesis": per_thesis({} if baseline_only else a, b, h),
-                 "examples": [] if baseline_only else examples(conn, run_id, theses, h, a),
+                 "label_counts": {"human": _count(h), "agent": _count(a)},
+                 "per_thesis": per_thesis(a, h),
+                 "examples": examples(conn, run_id, theses, h, a),
                  "models": [r[0] for r in conn.execute(
                      "SELECT DISTINCT model FROM llm_calls WHERE run_id = ?", (run_id,))]}
-            findings = [] if baseline_only else _failure_log(conn, run_id, a, h, sa)
+            findings = _failure_log(conn, run_id, a, h, sa)
             counts = failures.summarize([f for f in findings if f["category"] in failures.CATEGORIES])
             counts.update(Counter(f["category"] for f in findings if f["category"] not in failures.CATEGORIES))
             m["failures"] = counts
     finally:
         monitor.BUDGET_USD = saved_budget
 
-    # A baseline-only run gets its own folder so it can never overwrite a real run's report.
-    out = reports_dir / (f"{run_name}-baseline-only" if baseline_only else run_name)
+    out = reports_dir / run_name
     out.mkdir(parents=True, exist_ok=True)
     (out / "metrics.json").write_text(metrics.to_json(m) + "\n")
-    _csv(out / "per_item.csv", ["thesis_id", "pillar_id", "quarter", "human", "agent", "baseline",
-                                "human_status", "agent_status", "baseline_status", "agent_assessed"],
-         per_item_rows(h, {} if baseline_only else a, b, sa))
-    systems = [("baseline", b)] if baseline_only else [("agent", a), ("baseline", b)]
-    _csv(out / "confusion.csv", ["system", "human_label", *AGENT_LABELS],
-         [[name, lab, *[row[x] for x in AGENT_LABELS]]
-          for name, labels in systems for lab, row in metrics.confusion_matrix(labels, h).items()])
+    _csv(out / "per_item.csv", ["thesis_id", "pillar_id", "quarter", "human", "agent",
+                                "human_status", "agent_status", "agent_assessed"],
+         per_item_rows(h, a, sa))
+    confusion = metrics.confusion_matrix(a, h)
+    _csv(out / "confusion.csv", ["human_label", *AGENT_LABELS],
+         [[lab, *[row[x] for x in AGENT_LABELS]] for lab, row in confusion.items()])
     _csv(out / "failures.csv", ["category", "pillar_uid", "accession", "detail"],
          [[f["category"], f.get("pillar_uid") or "", f.get("accession") or "", f["detail"]] for f in findings])
     # notes.md holds the hand-written diagnosis; appending it keeps it through regeneration.
     notes = out / "notes.md"
     (out / "results.md").write_text(
-        results_md(run_name, m, None if baseline_only else metrics.confusion_matrix(a, h))
+        results_md(run_name, m, confusion)
         + (f"\n{notes.read_text()}" if notes.exists() else ""))
     return out
 
@@ -292,8 +274,9 @@ def _get(d, *path):
     return d
 
 
-def _pct(x) -> str:
-    return "n/a" if x is None else f"{x:.0%}"
+def _of(share, n) -> str:
+    """A share written as a count, because the test is small: 0.725 of 80 -> '58 of 80'."""
+    return "n/a" if share is None or not n else f"{round(share * n)} of {n}"
 
 
 def _num(x, digits: int = 2) -> str:
@@ -316,45 +299,41 @@ FAILURE_MEANING = {
 
 
 def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
-    """The plain-language report. Keystone is graded against an answer key written by AI
-    judges, and compared with the keyword rule and with always answering INTACT."""
-    a, b = m["agent"], m["baseline"]
-    human_counts = m["label_counts"]["human"]
-    n_checks = sum(human_counts.values())
-    has_broken = human_counts.get("BROKEN", 0) > 0
-    # Always INTACT never moves and never says WEAKENING or BROKEN, so most of its column is fixed
-    # by definition; its agreement comes from how often the judges said INTACT.
-    always = {
-        "agreement": human_counts.get("INTACT", 0) / n_checks if n_checks else None,
-        "kappa": 0.0 if n_checks else None,
-        "status": _get(m, "always_intact", "status_agreement", "agreement"),
-        "status_kappa": _get(m, "always_intact", "status_agreement", "kappa"),
-        "caught": 0.0 if has_broken else None,
-        "per_quarter": 0.0,
-    }
-    rows = [  # (question, format, path into the Keystone/keyword metrics, always-INTACT value)
-        ("Checks where the tool gave the judges' answer", _pct, ("agreement", "agreement"), always["agreement"]),
-        ("Kappa: agreement beyond luck (0 = chance, 1 = perfect)", _num, ("agreement", "kappa"), always["kappa"]),
-        ("Same, keeping each pillar's last rating through quiet quarters", _pct,
-         ("status_agreement", "agreement"), always["status"]),
-        ("Kappa for that count", _num, ("status_agreement", "kappa"), always["status_kappa"]),
-        ("Broken pillars the tool called broken", _pct, ("recall_on_broken", "strict"), always["caught"]),
-        ("Broken pillars the tool called at least weakening", _pct, ("recall_on_broken", "lenient"), always["caught"]),
-        ("Rating changes per company per quarter", _num, ("alert_volume", "per_position_quarter"),
-         always["per_quarter"]),
-        ("...of which the judges made no such change (false alarms)", _num,
-         ("false_alerts", "false_per_position_quarter"), always["per_quarter"]),
-        ("Checks Keystone answered UNCERTAIN", _pct, ("abstention_rate",), None),
-        ("Checks with news where Keystone read the filing", _pct, ("routing_recall", "recall"), None),
-        ("Quotes found word for word in the filing they cite", _pct, ("quote_verification", "verified_rate"), None),
+    """The plain-language report: Keystone against an answer key written by AI judges.
+    Shares are written as counts ("58 of 80") because the test is small."""
+    a = m["agent"]
+    judges, keystone = m["label_counts"]["human"], m["label_counts"]["agent"]
+    n_checks = sum(judges.values())
+    # The BROKEN calls in both directions: the judges' BROKEN checks Keystone also called
+    # BROKEN, and Keystone's BROKEN calls the judges did not make.
+    n_judges_broken = a["recall_on_broken"]["n_broken"]
+    both_broken = round((a["recall_on_broken"]["strict"] or 0) * n_judges_broken)
+    at_least_weakening = round((a["recall_on_broken"]["lenient"] or 0) * n_judges_broken)
+    quotes = a["quote_verification"]
+    rows = [  # (question, Keystone's figure)
+        ("Checks where Keystone gave the judges' answer",
+         _of(a["agreement"]["agreement"], a["agreement"]["n"])),
+        ("Kappa: agreement beyond luck (0 = chance, 1 = perfect)", _num(a["agreement"]["kappa"])),
+        ("Same count, keeping each pillar's last rating through quiet quarters",
+         _of(a["status_agreement"]["agreement"], a["status_agreement"]["n"])),
+        ("Kappa for that count", _num(a["status_agreement"]["kappa"])),
+        ("Checks the judges called BROKEN", str(n_judges_broken)),
+        ("...of which Keystone also said BROKEN", str(both_broken)),
+        ("...of which Keystone said at least WEAKENING", str(at_least_weakening)),
+        ("Checks Keystone called BROKEN", str(keystone.get("BROKEN", 0))),
+        ("...of which the judges did not (extra flags)", str(keystone.get("BROKEN", 0) - both_broken)),
+        ("Rating changes per company per quarter", _num(a["alert_volume"]["per_position_quarter"])),
+        ("...of which the judges made no such change", _num(a["false_alerts"]["false_per_position_quarter"])),
+        ("Checks Keystone answered UNCERTAIN", _of(a["abstention_rate"], n_checks)),
+        ("Checks with news where Keystone read the filing",
+         _of(a["routing_recall"]["recall"], a["routing_recall"]["n"])),
+        ("Quotes found word for word in the filing they cite",
+         _of(quotes["verified_rate"], quotes["total_quotes"])),
     ]
-    if a is None:
-        cost = "Keyword rule only: no model calls."
-    else:
-        totals = a["cost_and_latency"]["totals"]
-        cost = (f"${a['cost_usd']:.2f} over {totals.get('calls', 0)} model calls. Keystone assessed at least one "
-                f"pillar in {totals.get('filings', 0)} filings; total model time averaged "
-                f"{_num(totals.get('seconds_per_filing'), 1)} seconds for each of those filings.")
+    totals = a["cost_and_latency"]["totals"]
+    cost = (f"${a['cost_usd']:.2f} over {totals.get('calls', 0)} model calls. Keystone assessed at least one "
+            f"pillar in {totals.get('filings', 0)} filings; total model time averaged "
+            f"{_num(totals.get('seconds_per_filing'), 1)} seconds for each of those filings.")
     acc = m["pillar_acceptance"]
     lines = [
         f"# Results: {run_name}",
@@ -362,49 +341,49 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
         f"Run id `{m['run_id']}`, split `{m['split']}`, written {datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC. "
         f"Models: {', '.join(m['models']) or 'none'}.",
         "",
-        f"This report grades Keystone, the agent being tested, against an answer key ({m['labels']}). The "
-        "judges are a separate AI used only to write that answer key; they are not part of Keystone. Every "
-        "agreement figure means "
-        "\"how often a tool gave the judges' answer\", not accuracy against people. A check is one pillar at the "
-        "end of one quarter. The README explains the setup in plain words; how the judges work is in "
-        "docs/details.md, Deviations from the spec.",
+        f"This report compares Keystone, the agent being tested, with an answer key ({m['labels']}). The "
+        "judges are a separate AI used only to write that answer key; they are not part of Keystone. This is "
+        "one AI graded by another. Every agreement figure counts how often Keystone gave the judges' answer. "
+        "None of them measures accuracy against human analysts, and all of them come from a single run, so "
+        "they could change a lot if the run were repeated. A check is one pillar at the end of one quarter. "
+        "The README explains the setup in plain words; how the judges work is in docs/details.md, Deviations "
+        "from the spec.",
         "",
         "## Coverage",
         "",
-        "Only theses that Keystone finished are scored, for every tool alike.",
+        "Only theses that Keystone finished are scored.",
         "",
         "| Thesis | Filings Keystone processed | Filings in the 12-month window | Scored |",
         "|---|---|---|---|",
         *[f"| {tid} | {p['filings_done']} | {p['filings_in_window']} | {'yes' if p['scored'] else 'no'} |"
           for tid, p in m["progress"].items()],
         "",
-        "## Keystone against the keyword rule and always INTACT",
+        "## Keystone against the AI judges",
         "",
-        f"{n_checks} checks. The judges said INTACT {human_counts.get('INTACT', 0)} times, WEAKENING "
-        f"{human_counts.get('WEAKENING', 0)}, BROKEN {human_counts.get('BROKEN', 0)} and NO_NEW_EVIDENCE "
-        f"{human_counts.get('NO_NEW_EVIDENCE', 0)}.",
+        f"{n_checks} checks. The judges said INTACT {judges.get('INTACT', 0)} times, WEAKENING "
+        f"{judges.get('WEAKENING', 0)}, BROKEN {judges.get('BROKEN', 0)} and NO_NEW_EVIDENCE "
+        f"{judges.get('NO_NEW_EVIDENCE', 0)}. Keystone said INTACT {keystone.get('INTACT', 0)} times, WEAKENING "
+        f"{keystone.get('WEAKENING', 0)}, BROKEN {keystone.get('BROKEN', 0)}, NO_NEW_EVIDENCE "
+        f"{keystone.get('NO_NEW_EVIDENCE', 0)} and UNCERTAIN {keystone.get('UNCERTAIN', 0)}.",
         "",
-        "| Question | Keystone | Keyword rule | Always INTACT |",
-        "|---|---|---|---|",
-        *[f"| {q} | {fmt(_get(a, *path))} | {fmt(_get(b, *path))} | {fmt(alw)} |" for q, fmt, path, alw in rows],
+        "| Question | Keystone |",
+        "|---|---|",
+        *[f"| {q} | {value} |" for q, value in rows],
         "",
         "How to read it:",
         "",
-        "- The keyword rule is a simple tool with no AI. It counts how often a pillar's chosen words appear "
-        "near a negative word such as \"decline\" and rates the pillar from that count. Always INTACT ignores "
-        "the filings and answers INTACT every time, so its agreement is free: a useful tool has to beat it.",
-        "- Kappa removes the agreement a tool would get by luck, given how often each answer appears. Always "
-        "INTACT scores 0 because all of its agreement comes from INTACT being a common answer.",
-        "- Quiet quarters are quarters where a tool has nothing new to say about a pillar (NO_NEW_EVIDENCE or "
+        "- A match means Keystone and the judges gave the same answer for a check: INTACT, WEAKENING, BROKEN "
+        "or NO_NEW_EVIDENCE.",
+        "- Kappa removes the agreement two raters would reach by luck, given how often each answer appears.",
+        "- Quiet quarters are quarters where a rater has nothing new to say about a pillar (NO_NEW_EVIDENCE or "
         "UNCERTAIN). The \"last rating\" rows keep the pillar's previous rating there instead of counting the "
-        f"quiet answer. The judges said NO_NEW_EVIDENCE on {human_counts.get('NO_NEW_EVIDENCE', 0)} checks and "
-        f"Keystone on {m['label_counts']['agent'].get('NO_NEW_EVIDENCE', 0)}.",
-        "- \"At least weakening\" also counts a broken pillar as caught when the tool called it WEAKENING.",
-        "- Rating changes are counted once per pillar per quarter, over every company and quarter scored. A false "
-        "alarm is a change the judges did not make that quarter.",
-        "- A quote found in the filing shows the evidence is real, not that it supports the rating.",
-        f"- A naive tracker that raises an alert on every filing would have sent {m['naive_tracker']['alerts']} "
-        f"alerts ({_num(m['naive_tracker']['per_position_quarter'])} per company per quarter).",
+        "quiet answer.",
+        "- The BROKEN rows read in both directions: how many of the judges' BROKEN checks Keystone also called "
+        "BROKEN, and how many of Keystone's BROKEN calls the judges did not make.",
+        "- Rating changes are counted once per pillar per quarter, over every company and quarter scored. The "
+        "row under it counts the changes the judges did not make that quarter.",
+        "- A quote found in the filing shows the evidence is real. It does not show that the quote supports "
+        "the rating.",
         "",
         "## Cost",
         "",
@@ -412,13 +391,13 @@ def results_md(run_name: str, m: dict, confusion: dict | None) -> str:
         "",
         "## Per thesis",
         "",
-        "Share of checks where each tool gave the judges' answer, per company. \"Last rating\" keeps the previous "
+        "Checks where Keystone gave the judges' answer, per company. \"Last rating\" keeps the previous "
         "rating through quiet quarters.",
         "",
-        "| Thesis | Keystone | Keystone, last rating | Keyword rule | Keyword rule, last rating | Always INTACT |",
-        "|---|---|---|---|---|---|",
-        *[f"| {tid} | {_pct(p['agent_raw'])} | {_pct(p['agent_status'])} | {_pct(p['baseline_raw'])} | "
-          f"{_pct(p['baseline_status'])} | {_pct(p['always_intact'])} |" for tid, p in m["per_thesis"].items()],
+        "| Thesis | Keystone | Keystone, last rating |",
+        "|---|---|---|",
+        *[f"| {tid} | {_of(p['agent_raw'], p['n'])} | {_of(p['agent_status'], p['n'])} |"
+          for tid, p in m["per_thesis"].items()],
         "",
     ]
     if m["examples"]:
@@ -465,12 +444,10 @@ def main() -> None:
     ap.add_argument("--run-name", required=True)
     ap.add_argument("--budget", type=float, default=30.0,
                     help="USD cap for the agent over the whole run; checked between filings, "
-                         "so one filing can take it slightly over")
-    ap.add_argument("--baseline-only", action="store_true",
-                    help="no agent; writes reports/<run-name>-baseline-only/")
+                         "so one filing can take it slightly over. 0 only rewrites the report")
     ap.add_argument("--limit", type=int, help="only the first N theses")
     a = ap.parse_args()
-    out = run(a.split, a.run_name, a.budget, a.baseline_only, a.limit)
+    out = run(a.split, a.run_name, a.budget, a.limit)
     print(f"wrote {out}/results.md")
 
 

@@ -19,7 +19,7 @@ These were the open questions at the start of the project. Each one is now settl
 ## Evaluation
 - Theses: six third-party write-ups, kept out of the repo in data/private/.
 - Hindsight: every filing read goes through retrieval.py with an as_of date, the labeling jury sees masked company names, and failures.py flags rationales that mention later dates.
-- Baseline: a keyword rule per pillar plus a naive tracker that alerts on every filing (eval/baseline.py).
+- Comparison: Keystone is compared with the AI judges only. The two simple comparison tools from the first version were removed on Dec 8.
 
 ## Output
 - What the analyst gets: a Streamlit app with status cards and an alert list with agree and disagree buttons, plus a command-line timeline. An alert fires only when a status changes; the agent re-checks weak ratings itself instead of asking for review.
@@ -42,7 +42,7 @@ The team agreed a list of changes on Dec 7. Where each one ended up:
 | 9 | "Send to research platform" button | Dropped. Entries would reach the platform through its API in deployment |
 | 10 | Other notable items per filing that touch no pillar | Built, off by default (`NOTABLE_ITEMS=1`). Tested offline, not yet run on real filings |
 | 11 | Comparison with the previous filing (risk factors) | Built (`compare.py`), checked on the real filings, shown in the demo and app |
-| 12 | Rewrite README and details to the new framing (keyword rule as a naive floor) | Done. The README now also shows always answering "on track" (49%), which the keyword rule scores below, as the real bar |
+| 12 | Rewrite README and details to the new framing | Done, then revised on Dec 8: results are reported only as agreement with the AI judges |
 | 13 | Limitation: filings drafted to mislead AI tools | Added to README and details |
 | 14 | Raw `**` markdown in the demo | Fixed |
 | 15 | One card per pillar per day, naming both sources | Built, demo |

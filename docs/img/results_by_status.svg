@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 420" width="720" height="420" role="img" font-family="system-ui, -apple-system, Segoe UI, Helvetica, Arial, sans-serif">
+<title>Status calls over the 80 checks of run v1: AI judges and Keystone</title>
+<rect width="720" height="420" rx="12" fill="#ffffff"/>
+<text x="56" y="34" font-size="17" font-weight="600" fill="#191919">How the AI judges and Keystone rated the 80 checks</text>
+<text x="56" y="56" font-size="13" fill="#666666">Number of checks given each status, run v1</text>
+<rect x="56" y="70" width="12" height="12" rx="3" fill="#257de0"/><text x="74" y="81" font-size="13" fill="#191919">AI judges</text>
+<rect x="166" y="70" width="12" height="12" rx="3" fill="#f47230"/><text x="184" y="81" font-size="13" fill="#191919">Keystone</text>
+<line x1="56" x2="696" y1="328.0" y2="328.0" stroke="#e6e6e6"/><text x="48" y="332.0" font-size="12" text-anchor="end" fill="#666666">0</text>
+<line x1="56" x2="696" y1="270.0" y2="270.0" stroke="#e6e6e6"/><text x="48" y="274.0" font-size="12" text-anchor="end" fill="#666666">10</text>
+<line x1="56" x2="696" y1="212.0" y2="212.0" stroke="#e6e6e6"/><text x="48" y="216.0" font-size="12" text-anchor="end" fill="#666666">20</text>
+<line x1="56" x2="696" y1="154.0" y2="154.0" stroke="#e6e6e6"/><text x="48" y="158.0" font-size="12" text-anchor="end" fill="#666666">30</text>
+<line x1="56" x2="696" y1="96.0" y2="96.0" stroke="#e6e6e6"/><text x="48" y="100.0" font-size="12" text-anchor="end" fill="#666666">40</text>
+<path d="M97.66666666666667,328.0 V245.0 Q97.66666666666667,241.0 101.66666666666667,241.0 H157.66666666666669 Q161.66666666666669,241.0 161.66666666666669,245.0 V328.0 Z" fill="#257de0"/>
+<text x="129.66666666666669" y="235.0" font-size="14" font-weight="600" text-anchor="middle" fill="#191919">15</text>
+<path d="M163.66666666666669,328.0 V192.8 Q163.66666666666669,188.8 167.66666666666669,188.8 H223.66666666666669 Q227.66666666666669,188.8 227.66666666666669,192.8 V328.0 Z" fill="#f47230"/>
+<text x="195.66666666666669" y="182.8" font-size="14" font-weight="600" text-anchor="middle" fill="#191919">24</text>
+<text x="162.66666666666669" y="350" font-size="14" text-anchor="middle" fill="#191919">Invalidated</text>
+<path d="M311.00000000000006,328.0 V192.8 Q311.00000000000006,188.8 315.00000000000006,188.8 H371.00000000000006 Q375.00000000000006,188.8 375.00000000000006,192.8 V328.0 Z" fill="#257de0"/>
+<text x="343.00000000000006" y="182.8" font-size="14" font-weight="600" text-anchor="middle" fill="#191919">24</text>
+<path d="M377.00000000000006,328.0 V227.60000000000002 Q377.00000000000006,223.60000000000002 381.00000000000006,223.60000000000002 H437.00000000000006 Q441.00000000000006,223.60000000000002 441.00000000000006,227.60000000000002 V328.0 Z" fill="#f47230"/>
+<text x="409.00000000000006" y="217.60000000000002" font-size="14" font-weight="600" text-anchor="middle" fill="#191919">18</text>
+<text x="376.00000000000006" y="350" font-size="14" text-anchor="middle" fill="#191919">To review</text>
+<path d="M524.3333333333334,328.0 V105.80000000000001 Q524.3333333333334,101.80000000000001 528.3333333333334,101.80000000000001 H584.3333333333334 Q588.3333333333334,101.80000000000001 588.3333333333334,105.80000000000001 V328.0 Z" fill="#257de0"/>
+<text x="556.3333333333334" y="95.80000000000001" font-size="14" font-weight="600" text-anchor="middle" fill="#191919">39</text>
+<path d="M590.3333333333334,328.0 V123.20000000000002 Q590.3333333333334,119.20000000000002 594.3333333333334,119.20000000000002 H650.3333333333334 Q654.3333333333334,119.20000000000002 654.3333333333334,123.20000000000002 V328.0 Z" fill="#f47230"/>
+<text x="622.3333333333334" y="113.20000000000002" font-size="14" font-weight="600" text-anchor="middle" fill="#191919">36</text>
+<text x="589.3333333333334" y="350" font-size="14" text-anchor="middle" fill="#191919">On track</text>
+<text x="56" y="386" font-size="12" fill="#666666">Not shown: the judges gave no status on 2 checks (no new evidence) and Keystone on 2 (uncertain).</text>
+<text x="56" y="404" font-size="12" fill="#666666">The judges are an AI too, so the bars compare two AIs. Neither set of bars is a human answer.</text>
+</svg>

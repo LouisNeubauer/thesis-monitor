@@ -67,40 +67,6 @@
       "n": 80
     }
   },
-  "always_intact": {
-    "status_agreement": {
-      "agreement": 0.4875,
-      "kappa": 0.0,
-      "n": 80
-    }
-  },
-  "baseline": {
-    "agreement": {
-      "agreement": 0.2875,
-      "kappa": 0.013200605929452486,
-      "n": 80
-    },
-    "alert_volume": {
-      "alerts": 30,
-      "per_position_quarter": 1.5
-    },
-    "false_alerts": {
-      "false_alerts": 25,
-      "false_per_position_quarter": 1.25,
-      "position_quarters": 20,
-      "true_alerts": 5
-    },
-    "recall_on_broken": {
-      "lenient": 0.8666666666666667,
-      "n_broken": 15,
-      "strict": 0.5333333333333333
-    },
-    "status_agreement": {
-      "agreement": 0.2875,
-      "kappa": 0.008480104370515265,
-      "n": 80
-    }
-  },
   "examples": [
     {
       "filing": "8-K filed 2024-05-01 (0001370637-24-000028)",
@@ -165,13 +131,6 @@
       "UNCERTAIN": 2,
       "WEAKENING": 18
     },
-    "baseline": {
-      "BROKEN": 49,
-      "INTACT": 20,
-      "NO_NEW_EVIDENCE": 0,
-      "UNCERTAIN": 0,
-      "WEAKENING": 11
-    },
     "human": {
       "BROKEN": 15,
       "INTACT": 39,
@@ -185,45 +144,31 @@
     "claude-haiku-5-5",
     "claude-opus-5-5"
   ],
-  "naive_tracker": {
-    "alerts": 317,
-    "per_position_quarter": 15.85
-  },
   "per_thesis": {
     "etsy_2024": {
       "agent_raw": 0.8125,
       "agent_status": 0.8125,
-      "always_intact": 0.375,
-      "baseline_raw": 0.625,
-      "baseline_status": 0.625
+      "n": 16
     },
     "ftre_2023": {
       "agent_raw": 0.6875,
       "agent_status": 0.6875,
-      "always_intact": 0.3125,
-      "baseline_raw": 0.375,
-      "baseline_status": 0.375
+      "n": 16
     },
     "gddy_2023": {
       "agent_raw": 0.75,
       "agent_status": 0.75,
-      "always_intact": 0.625,
-      "baseline_raw": 0.0625,
-      "baseline_status": 0.0625
+      "n": 16
     },
     "nwsa_2023": {
       "agent_raw": 0.8125,
       "agent_status": 0.8125,
-      "always_intact": 0.75,
-      "baseline_raw": 0.25,
-      "baseline_status": 0.25
+      "n": 16
     },
     "penn_2024": {
       "agent_raw": 0.5625,
       "agent_status": 0.6875,
-      "always_intact": 0.375,
-      "baseline_raw": 0.125,
-      "baseline_status": 0.125
+      "n": 16
     }
   },
   "pillar_acceptance": {

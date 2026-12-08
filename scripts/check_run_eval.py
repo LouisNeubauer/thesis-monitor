@@ -32,33 +32,31 @@ assert filled == {("t", "P1", "Q1"): "NO_NEW_EVIDENCE", ("t", "P1", "Q2"): "BROK
 assert R.only({("t", "P1", "Q1"): "X", ("u", "P1", "Q1"): "Y"}, {"u"}) == {("u", "P1", "Q1"): "Y"}
 
 # 3. Per-item rows: one per labeled pillar-quarter, with labels, statuses and the assessed flag.
-rows = R.per_item_rows(human, agent, human, {("t", "P1", "Q2")})
-assert len(rows) == 4 and rows[1] == ["t", "P1", "Q2", "WEAKENING", "WEAKENING", "WEAKENING",
-                                      "WEAKENING", "WEAKENING", "WEAKENING", 1], rows[1]
-
-test_ids = {t.thesis_id for t in load_theses(split="test")}
-n_labels = sum(1 for x in load_labels(EVAL_DIR / "labels_final.csv") if x.thesis_id in test_ids)
+rows = R.per_item_rows(human, agent, {("t", "P1", "Q2")})
+assert len(rows) == 4 and rows[1] == ["t", "P1", "Q2", "WEAKENING", "WEAKENING",
+                                      "WEAKENING", "WEAKENING", 1], rows[1]
 
 with tempfile.TemporaryDirectory() as d:
-    # 4. Baseline only: its own folder, all five files, every labeled row scored, no agent column.
-    out = R.run("test", "check", budget=0, baseline_only=True, limit=None, reports_dir=Path(d))
-    assert out.name == "check-baseline-only"
+    # 4. A $0 run under a new run id finishes no thesis, so nothing is scored, instead of
+    #    reading the unfinished theses as quiet quarters. All five files are still written.
+    out = R.run("test", "check", budget=0, limit=None, reports_dir=Path(d))
     assert sorted(p.name for p in out.iterdir()) == \
         ["confusion.csv", "failures.csv", "metrics.json", "per_item.csv", "results.md"]
     m = json.loads((out / "metrics.json").read_text())
-    assert m["agent"] is None and m["baseline"]["agreement"]["n"] == n_labels, m["baseline"]["agreement"]
-    with (out / "per_item.csv").open() as f:
-        assert sum(1 for _ in csv.DictReader(f)) == n_labels
-    text = (out / "results.md").read_text()
-    assert "| Checks where the tool gave the judges' answer | n/a |" in text and "## Per thesis" in text
-    assert set(m["per_thesis"]) == test_ids and m["examples"] == []
-
-    # 5. A $0 agent run finishes no thesis, so nothing is scored, for agent and baseline alike,
-    #    instead of reading the unfinished theses as quiet quarters.
-    out = R.run("test", "check", budget=0, baseline_only=False, limit=None, reports_dir=Path(d))
-    m = json.loads((out / "metrics.json").read_text())
     assert m["scored_theses"] == [] and not any(p["scored"] for p in m["progress"].values())
-    assert m["agent"]["agreement"]["n"] == 0 and m["baseline"]["agreement"]["n"] == 0
+    assert m["agent"]["agreement"]["n"] == 0 and m["per_thesis"] == {} and m["examples"] == []
+    text = (out / "results.md").read_text()
+    assert "| Checks where Keystone gave the judges' answer | n/a |" in text and "## Per thesis" in text
+
+    # 5. A $0 run under v1's name rewrites that report from the database, with no model call.
+    #    Where run v1 is stored, every labeled row of the test theses is scored.
+    out = R.run("test", "v1", budget=0, limit=None, reports_dir=Path(d))
+    m = json.loads((out / "metrics.json").read_text())
+    if m["scored_theses"]:
+        test_ids = {t.thesis_id for t in load_theses(split="test")}
+        n_labels = sum(1 for x in load_labels(EVAL_DIR / "labels_final.csv") if x.thesis_id in test_ids)
+        with (out / "per_item.csv").open() as f:
+            assert sum(1 for _ in csv.DictReader(f)) == n_labels == m["agent"]["agreement"]["n"]
     print((out / "results.md").read_text())
 
 print("CHECK PASSED")

@@ -10,7 +10,7 @@ from datetime import date
 
 import pytest
 
-from eval import baseline, failures, metrics
+from eval import failures, metrics
 from eval.dataset import add_months, quarter_bounds, quarter_of, window_end_for
 
 
@@ -187,47 +187,6 @@ def test_routing_recall_ignores_quarters_with_no_evidence():
 def test_routing_recall_catches_a_pillar_never_assessed():
     human = {k("P1", "Q1"): "BROKEN"}
     assert metrics.routing_recall(set(), human)["recall"] == 0.0
-
-
-# --- baseline ---------------------------------------------------------------
-
-KEYWORDS = ["renewal rate", "membership"]
-
-
-def test_baseline_says_nothing_when_no_keyword_appears():
-    assert baseline.classify_filing("Revenue grew.", KEYWORDS) == "NO_NEW_EVIDENCE"
-
-
-def test_baseline_says_intact_on_a_keyword_with_no_negative_nearby():
-    text = "Our membership renewal rate remained strong at 92.7%."
-    assert baseline.classify_filing(text, KEYWORDS) == "INTACT"
-
-
-def test_baseline_says_weakening_on_one_or_two_co_occurrences():
-    text = "The membership renewal rate declined to 89.1%."
-    assert baseline.classify_filing(text, KEYWORDS) == "WEAKENING"
-
-
-def test_baseline_says_broken_at_three_co_occurrences():
-    text = ("Membership declined. The renewal rate declined. "
-            "Membership revenue was lower and membership fell below plan.")
-    assert baseline.classify_filing(text, KEYWORDS) == "BROKEN"
-
-
-def test_negative_terms_match_as_stems():
-    """'restructur' is written as a stem so it catches its inflections."""
-    text = "The membership business is being restructured this year."
-    assert baseline.classify_filing(text, ["membership"]) == "WEAKENING"
-
-
-def test_a_distant_negative_term_does_not_count():
-    """Beyond the 30-word window, a negative word is about something else."""
-    text = "membership " + " ".join(["filler"] * 60) + " declined"
-    assert baseline.classify_filing(text, ["membership"]) == "INTACT"
-
-
-def test_baseline_keyword_matching_is_whole_token():
-    assert baseline.classify_filing("memberships grew", ["membership"]) == "NO_NEW_EVIDENCE"
 
 
 # --- lookahead detector -----------------------------------------------------

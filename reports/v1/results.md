@@ -1,12 +1,12 @@
 # Results: v1
 
-Run id `eval-v1`, split `test`, written 2026-12-08 17:45 UTC. Models: claude-haiku-5-5, claude-opus-5-5.
+Run id `eval-v1`, split `test`, written 2026-12-08 22:23 UTC. Models: claude-haiku-5-5, claude-opus-5-5.
 
-This report grades Keystone, the agent being tested, against an answer key (AI judges, labels_final.csv, no human check). The judges are a separate AI used only to write that answer key; they are not part of Keystone. Every agreement figure means "how often a tool gave the judges' answer", not accuracy against people. A check is one pillar at the end of one quarter. The README explains the setup in plain words; how the judges work is in docs/details.md, Deviations from the spec.
+This report compares Keystone, the agent being tested, with an answer key (AI judges, labels_final.csv, no human check). The judges are a separate AI used only to write that answer key; they are not part of Keystone. This is one AI graded by another. Every agreement figure counts how often Keystone gave the judges' answer. None of them measures accuracy against human analysts, and all of them come from a single run, so they could change a lot if the run were repeated. A check is one pillar at the end of one quarter. The README explains the setup in plain words; how the judges work is in docs/details.md, Deviations from the spec.
 
 ## Coverage
 
-Only theses that Keystone finished are scored, for every tool alike.
+Only theses that Keystone finished are scored.
 
 | Thesis | Filings Keystone processed | Filings in the 12-month window | Scored |
 |---|---|---|---|
@@ -16,33 +16,35 @@ Only theses that Keystone finished are scored, for every tool alike.
 | etsy_2024 | 11 | 11 | yes |
 | penn_2024 | 12 | 12 | yes |
 
-## Keystone against the keyword rule and always INTACT
+## Keystone against the AI judges
 
-80 checks. The judges said INTACT 39 times, WEAKENING 24, BROKEN 15 and NO_NEW_EVIDENCE 2.
+80 checks. The judges said INTACT 39 times, WEAKENING 24, BROKEN 15 and NO_NEW_EVIDENCE 2. Keystone said INTACT 36 times, WEAKENING 18, BROKEN 24, NO_NEW_EVIDENCE 0 and UNCERTAIN 2.
 
-| Question | Keystone | Keyword rule | Always INTACT |
-|---|---|---|---|
-| Checks where the tool gave the judges' answer | 72% | 29% | 49% |
-| Kappa: agreement beyond luck (0 = chance, 1 = perfect) | 0.58 | 0.01 | 0.00 |
-| Same, keeping each pillar's last rating through quiet quarters | 75% | 29% | 49% |
-| Kappa for that count | 0.61 | 0.01 | 0.00 |
-| Broken pillars the tool called broken | 100% | 53% | 0% |
-| Broken pillars the tool called at least weakening | 100% | 87% | 0% |
-| Rating changes per company per quarter | 1.35 | 1.50 | 0.00 |
-| ...of which the judges made no such change (false alarms) | 0.95 | 1.25 | 0.00 |
-| Checks Keystone answered UNCERTAIN | 2% | n/a | n/a |
-| Checks with news where Keystone read the filing | 100% | n/a | n/a |
-| Quotes found word for word in the filing they cite | 100% | n/a | n/a |
+| Question | Keystone |
+|---|---|
+| Checks where Keystone gave the judges' answer | 58 of 80 |
+| Kappa: agreement beyond luck (0 = chance, 1 = perfect) | 0.58 |
+| Same count, keeping each pillar's last rating through quiet quarters | 60 of 80 |
+| Kappa for that count | 0.61 |
+| Checks the judges called BROKEN | 15 |
+| ...of which Keystone also said BROKEN | 15 |
+| ...of which Keystone said at least WEAKENING | 15 |
+| Checks Keystone called BROKEN | 24 |
+| ...of which the judges did not (extra flags) | 9 |
+| Rating changes per company per quarter | 1.35 |
+| ...of which the judges made no such change | 0.95 |
+| Checks Keystone answered UNCERTAIN | 2 of 80 |
+| Checks with news where Keystone read the filing | 78 of 78 |
+| Quotes found word for word in the filing they cite | 432 of 432 |
 
 How to read it:
 
-- The keyword rule is a simple tool with no AI. It counts how often a pillar's chosen words appear near a negative word such as "decline" and rates the pillar from that count. Always INTACT ignores the filings and answers INTACT every time, so its agreement is free: a useful tool has to beat it.
-- Kappa removes the agreement a tool would get by luck, given how often each answer appears. Always INTACT scores 0 because all of its agreement comes from INTACT being a common answer.
-- Quiet quarters are quarters where a tool has nothing new to say about a pillar (NO_NEW_EVIDENCE or UNCERTAIN). The "last rating" rows keep the pillar's previous rating there instead of counting the quiet answer. The judges said NO_NEW_EVIDENCE on 2 checks and Keystone on 0.
-- "At least weakening" also counts a broken pillar as caught when the tool called it WEAKENING.
-- Rating changes are counted once per pillar per quarter, over every company and quarter scored. A false alarm is a change the judges did not make that quarter.
-- A quote found in the filing shows the evidence is real, not that it supports the rating.
-- A naive tracker that raises an alert on every filing would have sent 317 alerts (15.85 per company per quarter).
+- A match means Keystone and the judges gave the same answer for a check: INTACT, WEAKENING, BROKEN or NO_NEW_EVIDENCE.
+- Kappa removes the agreement two raters would reach by luck, given how often each answer appears.
+- Quiet quarters are quarters where a rater has nothing new to say about a pillar (NO_NEW_EVIDENCE or UNCERTAIN). The "last rating" rows keep the pillar's previous rating there instead of counting the quiet answer.
+- The BROKEN rows read in both directions: how many of the judges' BROKEN checks Keystone also called BROKEN, and how many of Keystone's BROKEN calls the judges did not make.
+- Rating changes are counted once per pillar per quarter, over every company and quarter scored. The row under it counts the changes the judges did not make that quarter.
+- A quote found in the filing shows the evidence is real. It does not show that the quote supports the rating.
 
 ## Cost
 
@@ -50,15 +52,15 @@ $21.33 over 625 model calls. Keystone assessed at least one pillar in 70 filings
 
 ## Per thesis
 
-Share of checks where each tool gave the judges' answer, per company. "Last rating" keeps the previous rating through quiet quarters.
+Checks where Keystone gave the judges' answer, per company. "Last rating" keeps the previous rating through quiet quarters.
 
-| Thesis | Keystone | Keystone, last rating | Keyword rule | Keyword rule, last rating | Always INTACT |
-|---|---|---|---|---|---|
-| etsy_2024 | 81% | 81% | 62% | 62% | 38% |
-| ftre_2023 | 69% | 69% | 38% | 38% | 31% |
-| gddy_2023 | 75% | 75% | 6% | 6% | 62% |
-| nwsa_2023 | 81% | 81% | 25% | 25% | 75% |
-| penn_2024 | 56% | 69% | 12% | 12% | 38% |
+| Thesis | Keystone | Keystone, last rating |
+|---|---|---|
+| etsy_2024 | 13 of 16 | 13 of 16 |
+| ftre_2023 | 11 of 16 | 11 of 16 |
+| gddy_2023 | 12 of 16 | 12 of 16 |
+| nwsa_2023 | 13 of 16 | 13 of 16 |
+| penn_2024 | 9 of 16 | 11 of 16 |
 
 ## Examples
 
