@@ -203,7 +203,13 @@ How the log would improve Keystone, in three steps. Only the first is built.
 2. Not built: measurement. Each ruling is a human label on one check, which the evaluation lacks today. The agree rate (the share of cards the analyst agreed with) would replace agreement with the AI judges.
 3. Not built: training. A disagreement, with the corrected status and the reason, shows where Keystone draws the line between to review and invalidated differently from the analyst. A missed finding shows a passage Keystone should have picked up. With enough of them, a firm could rewrite the prompts, add worked examples to them, or fine-tune a model on its own log.
 
-This is where a moat could come from, and it is a hypothesis we have not tested. A generalist model reads a filing the same way for every fund. The log records how one firm reads it: which pillars it holds, where it draws the line, and what it treats as noise. A Keystone tuned on that log would fit that firm's coverage and reasoning, and the log grows every time an analyst rules on a card. An illustration, which did not occur in run v1: Keystone flags a CEO departure as invalidating a pillar that depends on the CEO, and the analyst disagrees because the successor is stronger. That reason, recorded once, is what the next assessment of the pillar would see.
+This is where a moat (an advantage a competitor cannot easily copy) could come from, and it is a hypothesis we have not tested. A generalist model reads a filing the same way for every fund. What differs between funds is judgment: which pillars a firm holds, where it draws the line, and what it treats as noise. Today that judgment sits in analysts' heads and leaves the firm when they do. The log records it, and a Keystone tuned on that log would fit that firm's coverage and reasoning. If the tuning works, the advantage would rest on three properties of the log:
+
+- It is private. A competitor can copy the software, but only the firm's own analysts produced its log.
+- It grows with use. Every ruling adds one more example of how the firm reads a filing. The pilot's agree rate would show whether more examples make the next card more accurate for that firm.
+- Switching is costly. A firm that moves to another tool starts again from a generalist model that has seen none of its rulings.
+
+An illustration, which did not occur in run v1: Keystone flags a CEO departure as invalidating a pillar that depends on the CEO, and the analyst disagrees because the successor is stronger. That reason, recorded once, is what the next assessment of the pillar would see.
 
 ## Impact, deployment and adoption
 
