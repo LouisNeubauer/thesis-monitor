@@ -4,9 +4,7 @@ Run from the repo root:  .venv/bin/python -m scripts.smoke_tools
 """
 import json
 import os
-import sys
 import tempfile
-import types
 
 os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "smoke.db")  # before imports
 

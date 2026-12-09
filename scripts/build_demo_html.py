@@ -9,7 +9,6 @@ Run from the repo root:  .venv/bin/python -m scripts.build_demo_html
 import json
 import re
 import sqlite3
-from pathlib import Path
 
 from eval.dataset import quarter_bounds, quarter_of, window_end_for
 from thesis_monitor import compare, notable, preview, retrieval

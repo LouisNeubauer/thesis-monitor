@@ -5,7 +5,6 @@ import json
 import os
 import sys
 import tempfile
-import types
 
 os.environ["DB_PATH"] = os.path.join(tempfile.mkdtemp(), "check.db")  # before imports
 
