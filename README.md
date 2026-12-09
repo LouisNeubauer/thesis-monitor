@@ -4,9 +4,9 @@ Keystone reads every new SEC filing, compares it against your thesis pillars, ci
 
 An analyst pastes a thesis, a strong model splits it into 3 to 5 pillars (claims a filing can confirm or invalidate), and the analyst approves them. For each new 10-K, 10-Q or 8-K, Keystone rates each pillar it touches as on track, to review or invalidated, with quotes that code checks word for word.
 
-MIT 15.071, Fall 2026: Nicolas Hong, Louis Neubauer, Robin Cen, Jose Plaza Carreras. [Full write-up](docs/details.md), [demo](docs/demo/keystone.html), [code map](CONTRIBUTING.md), [MIT License](LICENSE).
+This page is for a data scientist or ML engineer at an investment firm who would run or extend Keystone. MIT 15.071, Fall 2026: Nicolas Hong, Louis Neubauer, Robin Cen, Jose Plaza Carreras. [Full write-up](docs/details.md), [code map](CONTRIBUTING.md), [MIT License](LICENSE).
 
-## Architecture and setup
+## Architecture, setup and usage
 
 ```text
 EDGAR -> filings -> parser (sections) -> SQLite <- approved pillars <- decompose (Opus) <- thesis
@@ -21,8 +21,10 @@ python3.13 -m venv .venv && source .venv/bin/activate && pip install -r requirem
 cp .env.example .env                    # then set ANTHROPIC_API_KEY and SEC_USER_AGENT
 pytest                                  # offline tests, no API key
 python -m scripts.run_demo --budget 5   # Costco demo end to end, about $4 on Opus
-streamlit run app/streamlit_app.py      # the analyst's app
+streamlit run app/streamlit_app.py      # the app: add a position, approve pillars, rule on alerts
 ```
+
+No API key: read [the sample run](reports/demo/demo.md), or download [the demo page](docs/demo/keystone.html) and open it in a browser.
 
 ## Results (run v1)
 
@@ -32,7 +34,7 @@ We replayed a year of filings for 5 companies: 4 pillars each, checked at the en
 
 - Agreement: Keystone and the judges gave the same status on 58 of the 80 checks.
 - Invalidated: Keystone flagged 24 checks and the judges 15, all among Keystone's 24. No misses, 9 extra flags.
-- Match: goods sold on Etsy fell 2.1%, and both said invalidated. Extra flag: Keystone invalidated a Fortrea pillar from a bare table row, where the judges said to review. Miss: GoDaddy's 7% forecast stayed under the pillar's 10% target, and only the judges flagged it.
+- Match: goods sold on Etsy fell 2.1%, and both said invalidated. Extra flag: Keystone invalidated a Fortrea pillar from a bare table row; the judges said to review. Miss: only the judges flagged GoDaddy's 7% forecast against a 10% target.
 
 ## Feedback loop, limitations and next steps
 

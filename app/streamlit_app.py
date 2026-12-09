@@ -1,4 +1,4 @@
-"""Thesis Monitor UI (docs/spec.md 8): pages 1-4. Page 5 (filing reader) is Workstream A.
+"""Keystone UI (docs/spec.md 8): pages 1-4. The filing reader (page 5 in the spec) was not built.
 Run from the repo root:  streamlit run app/streamlit_app.py
 """
 import contextlib
@@ -26,7 +26,7 @@ RUN_ID = "app"  # app runs resume and accumulate; eval runs use their own run_id
 RANK = {"INVALIDATED": 2, "TO_REVIEW": 1, "ON_TRACK": 0}
 ABBR = {"ON_TRACK": "O", "TO_REVIEW": "R", "INVALIDATED": "I"}  # On track, to Review, Invalidated
 
-st.set_page_config(page_title="Thesis Monitor", layout="wide")
+st.set_page_config(page_title="Keystone", layout="wide")
 conn = db.connect()
 db.init_db(conn)
 state.require_current_names(conn)

@@ -4,9 +4,7 @@ retrieval.py is stubbed (Workstream A). Uses Haiku unless SMOKE_MODEL is set.
 Run from the repo root:  .venv/bin/python -m scripts.smoke_assess
 """
 import os
-import sys
 import tempfile
-import types
 
 tmp = tempfile.mkdtemp()
 os.environ["DB_PATH"] = os.path.join(tmp, "smoke.db")  # before imports

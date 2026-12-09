@@ -3,9 +3,7 @@ prompt assess.assess builds. The API client and retrieval.py are faked.
 Run from the repo root:  .venv/bin/python -m scripts.check_assess
 """
 import os
-import sys
 import tempfile
-import types
 from types import SimpleNamespace as NS
 
 tmp = tempfile.mkdtemp()
@@ -183,7 +181,6 @@ assert "Current status: ON_TRACK" in u and "(none)" in u and "[s1] Ts1" in u and
 assert seen["terminal_tool"] == "submit_assessment" and seen["max_tool_calls"] == 4 and seen["output_model"] is Assessment
 assert [t["name"] for t in seen["tools"]] == ["search_sections", "get_section", "get_prior_assessments"]
 # Same-day later accession is hidden from the tools (spec 5)
-from thesis_monitor import tools as tmod  # noqa: E402
 hs = {"search_sections": lambda query, form_types=None, max_results=5: [
           {"section_id": "acc0:X", "filing_date": "2023-05-20"}, {"section_id": "acc0:Y", "filing_date": "2023-05-25"},
           {"section_id": "acc2:Z", "filing_date": "2023-05-25"}],
